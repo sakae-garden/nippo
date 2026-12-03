@@ -169,6 +169,20 @@ body.has-unsaved .toast{bottom:130px}
 .last-upd{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink);background:#fff;border:1px solid var(--border);border-left:4px solid var(--green);border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow);letter-spacing:.02em}
 .last-upd.none{color:#b71c1c;border-left-color:#d32f2f;background:#ffebee}
 
+/* 全経路共通の連絡事項（2026-12-03）。閲覧モードの最上段・編集モードは売上の下で入力 */
+.memo-box{background:#fff8e1;border:1px solid #ffcc80;border-left:6px solid #e65100;border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+.memo-ttl{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#e65100;letter-spacing:.04em;margin-bottom:6px}
+.memo-upd{font-size:11px;font-weight:400;color:#8d6e63;white-space:nowrap;letter-spacing:0}
+.memo-text{font-size:17px;font-weight:700;color:var(--ink);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.memo-box textarea{width:100%;min-height:72px;font-family:inherit;font-size:16px;line-height:1.5;padding:8px 10px;border:1px solid #ffb74d;border-radius:8px;background:#fff;resize:vertical}
+.memo-acts{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.memo-acts button{font-family:inherit;font-size:14px;font-weight:700;border:none;border-radius:8px;padding:8px 16px;cursor:pointer}
+.memo-acts .memo-save{background:#e65100;color:#fff}
+.memo-acts .memo-clear{background:#f0ede6;color:#666}
+.memo-acts button:disabled{opacity:.45;cursor:default}
+.memo-st{font-size:12px;color:#8d6e63}
+.memo-st.err{color:#c62828;font-weight:700}
+
 /* ヤオコー統合表（閲覧モード） */
 .ya-tbl-wrap{background:#fff;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);margin-bottom:14px}
 .ya-tbl{width:100%;border-collapse:collapse;font-size:13px}
@@ -331,7 +345,7 @@ function _initialRouteIdx(){
 // 【2026-09-29】保存と送信の記録（GAS の「保存送信ログ」シート）に付ける端末IDと画面の版。
 // 端末IDはこの端末で一度だけ作るランダムな値（index.html と同じキーを共有＝同じ端末は同じID）。
 // 氏名・電話番号などは入れない。localStorage が使えない端末では画面を開くたびに変わる。
-var PAGE_BUILD = 'extras-table-20261107';   // 画面を変えて出すときに更新する（記録の「画面の版」）
+var PAGE_BUILD = 'route-memo-20261203';   // 画面を変えて出すときに更新する（記録の「画面の版」）
 var LS_DEVICE_ID = lsKey('device_id_v1');
 var _deviceIdMemo = '';
 function _deviceId(){
@@ -354,6 +368,8 @@ if(window.FetchLog) FetchLog.init({ screen:'haitatsu', api:API_URL, test:IS_TEST
 function _flAttempt(action){ return window.FetchLog ? FetchLog.attempt(action) : { req:function(){ return null; }, bad:function(){}, ok:function(){}, fail:function(){}, abandon:function(){} }; }
 
 var state = { mode:'view', route:_initialRouteIdx(), data:{}, zaiko:{}, zaikoExtras:{}, zaikoDataDate:'', lastUpdated:'', dirty:false, loaded:false,
+              // 全経路共通の連絡事項（2026-12-03）。memo={text,at}＝サーバの最新／memoDraft＝入力中（null＝未入力）
+              memo:{ text:'', at:'' }, memoDraft:null, memoSaving:false, memoMsg:null,
               // saveState: '' | 'saving'（件C / 固定バーの表示に使う。'failed'・'unknown' は 2026-10-06 に廃止）
               saveState:'',
               zaikoLoaded:false, zaikoLoading:false, zaikoError:false, zaikoFetched:false,
@@ -1002,6 +1018,125 @@ function _uriageHtml(){
 }
 // 販売数は入力で変わらないので、入力ごとの更新は不要（販売数の取得時に renderRoute で描き直される）。
 function updateUriage(){}
+
+// ============ 全経路共通の連絡事項（2026-12-03 杉さん承認）============
+// 配達する人全員に伝えたい連絡を1つだけ持つ。小川・籠原・坂戸のどの経路でも同じものを閲覧モードの最上段に出す。
+// 保存先は配達商品情報シートの1行（店舗名 MEMO_KEY・コメント列に {text, at} の JSON）。getHaitatsu の items に
+// そのまま載るので、読み込みの通信は増えない（GAS・Cloud Run とも変更なし。他の画面・集計は店舗名で引くので触れない）。
+// 商品の保存（doSave）とは別に、この1行だけを saveHaitatsu で送る（店舗名キーの upsert なので他の行は変わらない）。
+// state.data には入れない＝商品の保存の payload にも、照合（_payloadMatches）にも入らない。
+// 空にすると行は残るがコメントが空になり、getHaitatsu が返さなくなる＝枠ごと出ない。
+var ROUTE_MEMO_BUILD = 'route-memo-20261203';   // 本番反映の確認用マーカー
+var MEMO_KEY = '__全経路共通メモ__';
+function _memoParse(entry){
+  var raw = entry && entry.comment;
+  if(raw === undefined || raw === null || raw === '') return { text:'', at:'' };
+  var s = String(raw), o = null;
+  try { o = JSON.parse(s); } catch(e){}
+  if(o && typeof o === 'object' && typeof o.text === 'string') return { text:o.text, at:String(o.at || '') };
+  return { text:s, at:'' };   // シートを手で直した等で JSON でないときは本文として出す
+}
+function _memoUpdHtml(m){
+  return (m && m.text && m.at) ? '<span class="memo-upd">'+eH(fmtLastUpdated(m.at))+' 更新</span>' : '';
+}
+// 閲覧モードの最上段。空なら枠ごと出さない
+function _memoViewHtml(){
+  var m = state.memo;
+  if(!m || !String(m.text).trim()) return '';
+  return '<div class="memo-box" id="memoView"><div class="memo-ttl"><span>📢 全経路共通の連絡事項</span>'+_memoUpdHtml(m)+'</div>'
+       + '<div class="memo-text">'+eH(m.text)+'</div></div>';
+}
+function _memoStHtml(){
+  var m = state.memo || { text:'' };
+  if(state.memoMsg) return '<span class="memo-st'+(state.memoMsg.err?' err':'')+'">'+eH(state.memoMsg.txt)+'</span>';
+  if(state.memoDraft !== null && state.memoDraft !== m.text) return '<span class="memo-st">● 未保存（メモの「保存」を押すと全経路に出ます）</span>';
+  return '';
+}
+// 編集モード（売上の下）。経路を切り替えても同じ1つの欄
+function _memoEditHtml(){
+  var m = state.memo || { text:'', at:'' };
+  var v = (state.memoDraft !== null) ? state.memoDraft : m.text;
+  var busy = !!state.memoSaving;
+  return '<div class="memo-box memo-edit"><div class="memo-ttl"><span>📢 全経路共通の連絡事項（3経路すべての最上段に出ます）</span>'+_memoUpdHtml(m)+'</div>'
+       + '<textarea id="memoTa" rows="3" placeholder="配達する人全員に伝えたいこと（空なら表示されません）" oninput="updMemo(this.value)"'+(busy?' disabled':'')+'>'+eH(v)+'</textarea>'
+       + '<div class="memo-acts"><button class="memo-save" onclick="saveMemo()"'+(busy?' disabled':'')+'>💾 保存</button>'
+       + '<button class="memo-clear" onclick="clearMemo()"'+((busy || (!m.text && !v))?' disabled':'')+'>🗑 消す</button>'
+       + '<span id="memoSt">'+_memoStHtml()+'</span></div></div>';
+}
+function updMemo(v){
+  state.memoDraft = v;
+  state.memoMsg = null;
+  var el = document.getElementById('memoSt');
+  if(el) el.innerHTML = _memoStHtml();
+}
+function saveMemo(){
+  var m = state.memo || { text:'' };
+  _memoSend(state.memoDraft !== null ? state.memoDraft : m.text);
+}
+function clearMemo(){
+  if(!confirm('全経路共通の連絡事項を消します。3経路すべてから消えます。よろしいですか？')) return;
+  _memoSend('');
+}
+// 送信。応答なし・時間切れは getHaitatsu で照合してから送り直す（最大3回）。同じ内容の再送は結果が同じ（upsert）
+function _memoSend(text){
+  if(state.memoSaving) return;
+  text = String(text || '').replace(/\s+$/, '');
+  if(!text.trim()) text = '';
+  // 納品数の保存が送信中・未達のときは待ってもらう（メモの保存で最終更新が進むと、未達の納品数の
+  // 送り直し（_bgDecide）が「後から別の保存があった」と見なして止まるため）
+  var p = _readPending();
+  if(state.saveState === 'saving' || (p && !p.stop)){
+    state.memoMsg = { txt:'納品数の保存が終わってから、もう一度押してください', err:true };
+    renderRoute(); return;
+  }
+  var at = text ? _nowStamp() : '';
+  var payload = {}; payload[MEMO_KEY] = { comment: text ? JSON.stringify({ text:text, at:at }) : '' };
+  var reqId = 'M'+Date.now()+'_'+Math.random().toString(36).slice(2), tries = 0, done = false;
+  state.memoSaving = true; state.memoDraft = text; state.memoMsg = { txt:'保存中…' };
+  renderRoute();
+  function ok(){
+    if(done) return; done = true;
+    state.memoSaving = false; state.memo = { text:text, at:at }; state.memoDraft = null;
+    state.memoMsg = { txt: text ? '✅ 保存しました（全経路に出ます）' : '✅ 消しました' };
+    renderRoute();
+    showToast(text ? '✅ 連絡事項を保存しました' : '✅ 連絡事項を消しました');
+  }
+  function fail(msg){
+    if(done) return; done = true;
+    state.memoSaving = false; state.memoMsg = { txt:msg, err:true };
+    renderRoute();
+  }
+  function next(){
+    if(done) return;
+    if(++tries < 3) setTimeout(send, SAVE_RETRY_WAIT);
+    else fail('⚠ 保存を確認できませんでした。もう一度「保存」を押してください');
+  }
+  function verify(){
+    if(done) return;
+    apiJsonp(API_URL+'?action=getHaitatsu&_cb='+Date.now(), 'cb_memochk', function(res){
+      _applyIrai(res);
+      if(res && res.success && res.items){
+        var g = _memoParse(res.items[MEMO_KEY]);
+        if(g.text === text && g.at === at) return ok();
+      }
+      next();
+    }, next, VERIFY_TIMEOUT);
+  }
+  function send(){
+    if(done) return;
+    var url = API_URL+'?action=saveHaitatsu&data='+encodeURIComponent(JSON.stringify(payload))+'&_cb='+Date.now()+'_m'+tries;
+    try{ url += '&reqId='+encodeURIComponent(reqId) + _auditQuery({ via:'jsonp', n:tries+1 }); }catch(e){}
+    jsonp(url, 'cb_memosave', function(res){
+      if(res && res.success) return ok();
+      if(res && res.retryable) return next();
+      fail('⚠ 保存に失敗しました'+((res && res.error) ? '：'+res.error : ''));
+    }, function(){ setTimeout(verify, VERIFY_WAIT); }, SAVE_TIMEOUT, {
+      lateGraceMs: SAVE_LATE_GRACE,
+      onLate: function(res){ if(res && res.success) ok(); }
+    });
+  }
+  send();
+}
 function updateStoreSubtotal(storeName){
   var el = document.getElementById('st_'+esc(storeName));
   if(el) el.textContent = '合計 '+storeSubtotal(storeName)+'個';
@@ -1293,6 +1428,8 @@ function _renderRouteUnsafe(){
   }
   var ro = state.mode==='view' ? 'readonly' : '';
   var html = '';
+  // 全経路共通の連絡事項（閲覧モードの最上段。空なら出さない）
+  if(state.mode==='view') html += _memoViewHtml();
 
   // 最終更新表示（目立たせる）
   // 【日付キー廃止】常に「最終更新：◯月◯日 ◯時」を表示。データが本当に一度も
@@ -1308,6 +1445,7 @@ function _renderRouteUnsafe(){
   if(state.mode==='edit'){
     // 今日の売上（エスマルシェの販売数×単価）を最上段に。
     html += _uriageHtml();
+    html += _memoEditHtml();
     html += '<div class="all-total"><div class="all-total-ttl">📦 全ルート ヤオコー納品数 総合計</div><div class="all-total-grid">';
     YAOKO_PRICES.forEach(function(p){
       var v = priceTotalAllRoutes(p);
@@ -1966,7 +2104,11 @@ function _applyHaitatsuData(items, lastUpdated){
   // ここでは各品目の終了日（extrasUntil）を ''（消すまで）にそろえる正規化だけを行う。
   // 【2026-08-14 修正・重要】必ずコピーしてから正規化する。渡されたオブジェクト（サーバの生データ）は書き換えない
   // （2026-08-14 に坂戸千代田店の¥300×4 がその端末だけ消えたままになった事故の原因）。
-  state.data = _normExtras(JSON.parse(JSON.stringify(items || {})));
+  var d = JSON.parse(JSON.stringify(items || {}));
+  // 全経路共通の連絡事項は商品データ（state.data）に入れない（商品の保存で送り返さない）
+  state.memo = _memoParse(d[MEMO_KEY]);
+  delete d[MEMO_KEY];
+  state.data = _normExtras(d);
   state.lastUpdated = lastUpdated || '';
   state.origData = JSON.parse(JSON.stringify(state.data));
   state.loaded = true;
@@ -2002,7 +2144,10 @@ function _applyLatest(items, lastUpdated){
   state.view = 'fresh';
   state.freshAt = Date.now();
   // 入力中（保存中）の値は上書きしない。最新が確定する前は編集できないので、通常ここには来ない
-  if(state.dirty || state.saveState === 'saving'){ renderRoute(); return; }
+  if(state.dirty || state.saveState === 'saving'){
+    state.memo = _memoParse(items && items[MEMO_KEY]);   // 連絡事項は納品数の入力と別なので最新にする
+    renderRoute(); return;
+  }
   _applyHaitatsuData(items, lastUpdated);
 }
 function _latestFailed(){
