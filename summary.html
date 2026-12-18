@@ -341,6 +341,7 @@ function pickDate(d){
 // どちらも存在しなければ availableDates[0] にフォールバック。
 function _applyAllData(data, preserveDate){
   CACHED = data.allData||{};
+  _loadChokuHist();   // 直売所の引き継ぎ用に14日より前を1回だけ読む（裏で。届いたら描き直す）
   document.getElementById('loading').style.display='none';
   var sel=document.getElementById('dateSelect');
   // ユーザーが手動で日付を選んだ時のみ選択を維持。未選択(自動)なら最新日(=当日があれば当日)を選ぶ。
@@ -738,6 +739,93 @@ function getChinExtra(secs, price){
   return getRawExtra(secs.zaikoS,price)+getRawExtra(secs.zaikoA,price)+getRawExtra(secs.zaikoB,price)+getRawExtra(secs.zaikoC,price);
 }
 
+// ============ 直売所型の在庫の引き継ぎ（choku-carry-20261218）============
+// 前日在庫の入力が無い日（配達なし・メールの販売数だけの日）は、前の日の残在庫を引き継ぐ。
+//   ・その日に前日在庫を1つでも入れた日：入れた値を正とする（入っていない価格は0）。
+//     入力は持ち帰りの後の数（実データで 前日在庫＋持ち帰り ≒ 前の日の残在庫）なので、持ち帰りは引かない（従来どおり）
+//   ・入れていない日：前日在庫＝前の日の残在庫−持ち帰り（0未満は0）。記録の無い日が続くときは最大30日さかのぼる
+//   ・店頭在庫＝前日在庫＋納品、残在庫＝店頭在庫−販売数（0未満は0）
+//   ・前の日に行があって販売数が1つも無い日（たまや等）からは引き継がない（売れた数が分からないため。従来どおり0）
+// ヤオコーの計算（getChin・GAS getYaokoZaiko）は変えない。キーは「¥200」「臨#¥356」（ラベルの最初の _ より後ろ）
+var CHOKU_CARRY_MAX_DAYS = 30;
+var CHOKU_HIST = null, CHOKU_HIST_FROM = '', CHOKU_HIST_TO = '', _chokuHistAsked = false;
+var _chokuMemo = {};
+function _ymdAdd(d, n){
+  var t=new Date(d+'T00:00:00'); t.setDate(t.getDate()+n);
+  return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');
+}
+// その日の全店舗のデータ。読み込んだ範囲の中で行が無い日は {}、範囲の外（分からない）は null
+function _chokuDay(d){
+  if(CACHED && CACHED[d]) return CACHED[d];
+  if(CHOKU_HIST && CHOKU_HIST[d]) return CHOKU_HIST[d];
+  var today=fmtTodayLocal();
+  if(d<=today && d>=_ymdAdd(today,-13)) return {};               // getAllData の14日の窓
+  if(CHOKU_HIST && d>=CHOKU_HIST_FROM && d<=CHOKU_HIST_TO) return {};
+  return null;
+}
+function _chokuParse(sd){
+  var v={nouhin:{},zen:{},mochi:{},sales:{}};
+  ((sd&&sd.items)||[]).forEach(function(it){
+    var lb=String(it.label||''), c=null;
+    if(lb.indexOf('販売数')>-1) c='sales';
+    else if(lb.indexOf('前日在庫')>-1) c='zen';
+    else if(lb.indexOf('持ち帰り')>-1) c='mochi';
+    else if(lb.indexOf('納品')>-1) c='nouhin';
+    var i=lb.indexOf('_');
+    if(!c || i<0 || it.value===''||it.value===null||it.value===undefined) return;
+    var k=lb.slice(i+1);
+    v[c][k]=(v[c][k]||0)+(parseInt(it.value)||0);
+  });
+  return v;
+}
+// {tenpo:{k}, zan:{k}, carried:{k}（引き継いだ前日在庫）, salesKnown}。分からない日は null
+function _chokuInv(sn, d, depth){
+  depth=depth||0;
+  if(depth>CHOKU_CARRY_MAX_DAYS) return null;
+  var mk=sn+'|'+d;
+  if(_chokuMemo.hasOwnProperty(mk)) return _chokuMemo[mk];
+  var day=_chokuDay(d);
+  if(!day){ _chokuMemo[mk]=null; return null; }
+  var sd=day[sn], v=_chokuParse(sd), keys={}, k;
+  ['nouhin','zen','mochi','sales'].forEach(function(c){ for(var kk in v[c]) keys[kk]=1; });
+  var hasZen=Object.keys(v.zen).length>0, pz={};
+  if(!hasZen){
+    var pm=_chokuInv(sn, _ymdAdd(d,-1), depth+1);
+    if(pm && pm.salesKnown) pz=pm.zan;
+    for(k in pz) if(pz[k]>0) keys[k]=1;
+  }
+  var res={tenpo:{},zan:{},carried:{},
+           salesKnown:Object.keys(v.sales).length>0 || !(sd&&sd.items&&sd.items.length)};
+  for(k in keys){
+    var zen;
+    if(hasZen) zen=v.zen[k]||0;
+    else { zen=Math.max((pz[k]||0)-(v.mochi[k]||0),0); res.carried[k]=zen; }
+    res.tenpo[k]=zen+(v.nouhin[k]||0);
+    res.zan[k]=Math.max(res.tenpo[k]-(v.sales[k]||0),0);
+  }
+  _chokuMemo[mk]=res;
+  return res;
+}
+// 14日の窓より前の30日分を Cloud Run の getRangeData で1回だけ読む（窓の初日に前日在庫が無いとき用）。
+// 読めなければ窓の中だけで引き継ぐ（GAS には getRangeData が無いので切り替えない）
+function _loadChokuHist(){
+  if(_chokuHistAsked) return; _chokuHistAsked=true;
+  var b='';
+  try{ b=(typeof NIPPO_API_BASE!=='undefined' && NIPPO_API_BASE[location.pathname.indexOf('/test/')>-1?'test':'prod'])||''; }catch(e){}
+  if(!b || typeof fetch!=='function') return;
+  var today=fmtTodayLocal(), f=_ymdAdd(today,-13-CHOKU_CARRY_MAX_DAYS), t=_ymdAdd(today,-14);
+  fetch(b.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body:JSON.stringify({action:'getRangeData',params:{from:f,to:t}}),credentials:'omit',cache:'no-store'})
+    .then(function(r){ return r.json(); })
+    .then(function(j){
+      if(!j || j.error || !j.dates) return;
+      CHOKU_HIST=j.dates; CHOKU_HIST_FROM=f; CHOKU_HIST_TO=t; _chokuMemo={};
+      var d=document.getElementById('dateSelect').value;
+      if(d && CACHED && CACHED[d] && VIEW==='fresh') render(d, CACHED[d]);
+    })
+    .catch(function(){});
+}
+
 function eId(s){return String(s).split('').map(function(c){var cc=c.charCodeAt(0);return (cc<128&&/[a-zA-Z0-9]/.test(c))?c:'x'+cc.toString(16);}).join('');}
 function eA(s){return String(s||'').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function eH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -751,6 +839,7 @@ function render(date,dayData){
     document.getElementById('report').style.display='block';
     return;
   }
+  _chokuMemo={};   // 直売所の引き継ぎは描くたびに計算し直す（CACHED が差し替わるため）
   var rs=ROUTE_GROUPS[currentRoute].stores,staff='';
   rs.forEach(function(s){if(!staff&&dayData[s.name]&&dayData[s.name].担当者)staff=dayData[s.name].担当者;});
 
@@ -772,7 +861,14 @@ function render(date,dayData){
     if(store.sub) html+='<span class="sstaff">'+store.sub+'</span>';
     html+='</div>';
     var sd=dayData[store.name];
-    if(!sd||!sd.items||!sd.items.length){html+='<div class="nodata">本日訪問なし / データなし</div></div>';return;}
+    if(!sd||!sd.items||!sd.items.length){
+      // 直売所型：記録の無い日でも、前の日から引き継いだ在庫があれば出す
+      var ci=store.type==='choku'?_chokuInv(store.name,date):null, cz=0;
+      if(ci) for(var ck in ci.zan) cz+=ci.zan[ck];
+      if(cz>0) html+='<div class="nodata">本日訪問なし（前の日の残在庫を引き継いで表示）</div>'+renderInvTable(store,{},false,[],date);
+      else html+='<div class="nodata">本日訪問なし / データなし</div>';
+      html+='</div>'; return;
+    }
     if(sd.timestamp) html+='<div class="ts-row">🕐 最終更新：'+sd.timestamp+'</div>';
 
     var isY=store.type==='yaoko', isC=store.type==='choku', isO=store.type==='oroshi';
@@ -781,7 +877,7 @@ function render(date,dayData){
     if(isO){
       html+=renderOroshi(store,secs);
     } else {
-      html+=renderInvTable(store,secs,isY,sd.items);
+      html+=renderInvTable(store,secs,isY,sd.items,date);
       html+=renderAccordion(store,secs,isY);
     }
     html+='</div>';
@@ -791,16 +887,27 @@ function render(date,dayData){
   document.getElementById('report').style.display='block';
 }
 
-function renderInvTable(store,secs,isY,items){
+function renderInvTable(store,secs,isY,items,date){
   var prices=store.prices,sn=store.name;
   var chin=getChin(secs,prices,isY);
   var tc=0,ts=0,tt=0,totalZan=0,totalSales=0,hasAnySales=false;
+  // 直売所型：店頭在庫は前の日からの引き継ぎ込み（_chokuInv）。分からないときは従来の 納品＋前日在庫
+  var inv=(!isY && store.type==='choku' && date)?_chokuInv(sn,date):null, anyCarried=false;
+  var CARRY_MARK='<span title="前日在庫の入力が無いため、前の日の残在庫から引き継いだ数" style="font-size:10px;color:#8d6e63">↩</span>';
 
   // 価格列は常に表示
   var showPrice=true;
 
   // 追加商品はヤオコー・直売所の両方に対応
   var extraPrices = extractExtraPrices(items);
+  // 直売所型：前の日から引き継いだ追加商品も行に出す
+  if(inv){
+    for(var ik in inv.carried){
+      var em=ik.match(/^臨#(.+)$/);
+      if(em && inv.carried[ik]>0 && extraPrices.indexOf(em[1])<0) extraPrices.push(em[1]);
+    }
+    extraPrices.sort(function(a,b){return parseInt(a.replace('¥',''),10)-parseInt(b.replace('¥',''),10);});
+  }
 
   var html='<div class="inv-wrap"><table class="inv-table"><thead><tr>';
   if(showPrice) html+='<th>価格</th>';
@@ -814,6 +921,8 @@ function renderInvTable(store,secs,isY,items){
     var sv=isY?(getRaw(secs.sosei,p)||0):0;
     // 店頭在庫: yaoko=陳列数+蘇生庫+値引き / choku=納品+前日在庫
     var tenpo=isY?(c+sv+(getRaw(secs.nebiki,p)||0)):(chin[p]||0);
+    var carriedHere=false;
+    if(inv){ tenpo=inv.tenpo[p]||0; carriedHere=(inv.carried[p]||0)>0; if(carriedHere) anyCarried=true; }
     tc+=c;ts+=sv;tt+=tenpo;
 
     // items から「販売数_¥99」等のラベルを直接検索
@@ -834,7 +943,7 @@ function renderInvTable(store,secs,isY,items){
     if(showPrice) html+='<td>'+eH(p)+'</td>';
     html+='<td><span class="iv iv-chin">'+c+'</span></td>';
     if(isY) html+='<td><span class="iv iv-sosei">'+sv+'</span></td>';
-    html+='<td><span class="iv iv-tenpo">'+tenpo+'</span></td>';
+    html+='<td><span class="iv iv-tenpo">'+tenpo+'</span>'+(carriedHere?CARRY_MARK:'')+'</td>';
     html+='<td><span class="iv iv-sales">'+eH(salesVal!==''?salesVal:'-')+'</span></td>';
     html+='<td><span class="iv iv-zan">'+(zan===''?'-':zan)+'</span></td></tr>';
   });
@@ -853,6 +962,8 @@ function renderInvTable(store,secs,isY,items){
       c = getRawExtra(secs.nouhin, p);
       tenpo = c + getRawExtra(secs.zenjitsu, p);
     }
+    var carriedX=false;
+    if(inv){ tenpo=inv.tenpo['臨#'+p]||0; carriedX=(inv.carried['臨#'+p]||0)>0; if(carriedX) anyCarried=true; }
     tc+=c; ts+=sv; tt+=tenpo;
 
     var salesVal='';
@@ -875,7 +986,7 @@ function renderInvTable(store,secs,isY,items){
     if(showPrice) html+='<td>➕'+eH(p)+'</td>';
     html+='<td><span class="iv iv-chin">'+c+'</span></td>';
     if(isY) html+='<td><span class="iv iv-sosei">'+sv+'</span></td>';
-    html+='<td><span class="iv iv-tenpo">'+tenpo+'</span></td>';
+    html+='<td><span class="iv iv-tenpo">'+tenpo+'</span>'+(carriedX?CARRY_MARK:'')+'</td>';
     html+='<td><span class="iv iv-sales">'+eH(salesVal)+'</span></td>';
     html+='<td><span class="iv iv-zan">'+zan+'</span></td></tr>';
   });
@@ -890,6 +1001,7 @@ function renderInvTable(store,secs,isY,items){
   html+='<td><span class="iv iv-zan">'+(hasAnySales?String(totalZan):'-')+'</span></td></tr>';
 
   html+='</tbody></table></div>';
+  if(anyCarried) html+='<div class="ts-row" style="color:#8d6e63">↩ 前日在庫の入力が無いので、前の日の残在庫（持ち帰りを引いた数）を引き継いでいます</div>';
   return html;
 }
 
