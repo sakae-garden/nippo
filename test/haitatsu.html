@@ -46,6 +46,9 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .zaiko-asof{font-size:10px;color:#aaa;letter-spacing:0;font-weight:500;margin-left:6px}
 .zaiko-asof.loading{color:#7a9ec4}
 .zaiko-asof.err{color:#c62828}
+/* GAS再検証が通った状態＝サーバの現在値そのもの。スナップショット時点表示と
+   一目で区別できるよう色を変える。失敗を隠して「最新」と出さないことが要件。 */
+.zaiko-asof.live{color:#2e7d32;font-weight:700}
 
 /* ヤオコー店舗カード */
 .ya-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);margin-bottom:10px;overflow:hidden;box-shadow:var(--shadow)}
@@ -66,11 +69,15 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .ya-cell-zan.loading,.ya-cell-sales.loading{background:#eef2f7;color:#8fa6bd;animation:zskel 1.1s ease-in-out infinite}
 .ya-cell-zan.err,.ya-cell-sales.err{background:#fdecea;color:#c62828}
 @keyframes zskel{0%,100%{opacity:1}50%{opacity:.45}}
+/* GAS再検証で数字が変わったセルの一時ハイライト。3秒で自然に消える。
+   レイアウトを動かさないよう box-shadow(inset) だけで縁取る。 */
+.ya-cell-zan.upd,.ya-cell-sales.upd{animation:zupd 3s ease-out 1}
+@keyframes zupd{0%,55%{box-shadow:0 0 0 2px #f9a825 inset;background:#fff8e1}100%{box-shadow:none}}
 .ya-cell input{width:100%;font-family:'Inter','Noto Sans JP',sans-serif;font-size:17px;font-weight:700;text-align:center;border:1.5px solid var(--border);border-radius:8px;padding:6px 4px;background:#fff;color:var(--green);margin-top:2px}
 .ya-cell input:focus{outline:none;border-color:var(--green)}
 .ya-cell input:read-only{background:#f7f4ec;border-color:transparent;color:var(--ink)}
 
-/* ── 臨時品目（チラシ割引等・その日限りの価格）──────────────────
+/* ── 臨時品目（チラシ割引・大袋等の定番外の価格。消すまで残る）──────
    基本4価格の .ya-body とは別セクションにし、淡いアンバー地＋破線で
    「定番ではない」ことを控えめに示す。合計・サマリー・シール計算には
    一切入らない（フロントも updExtraPrice しか呼ばない）。 */
@@ -88,6 +95,11 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .ya-rinji-badge{font-size:9px;font-weight:700;color:#a1791f;background:#fdf3d8;border-radius:3px;padding:1px 5px;line-height:1.3;letter-spacing:.04em}
 .ya-extra-del{position:absolute;top:1px;right:2px;width:18px;height:18px;line-height:16px;padding:0;background:none;border:none;color:#c9b071;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .ya-extra-del:active{color:#8a6a1c}
+/* 【2026-09-29】価格の変更ボタンと、見出しの「追加から◯日」（消し忘れに気づくための表示だけ） */
+.ya-extra-price{font-family:inherit;font-size:10px;font-weight:700;color:#a1791f;background:#fff;border:1px solid #e0c97f;border-radius:10px;padding:1px 7px;line-height:1.4;white-space:nowrap;cursor:pointer}
+.ya-extra-age{font-size:9px;font-weight:500;color:#b0a27a;letter-spacing:0;margin-left:6px}
+.until-btns{display:flex;flex-direction:column;gap:7px}
+.until-btns button{width:100%;padding:10px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;border:1px solid #e0c97f;background:#fffdf5;color:#8a6a1c}
 /* 閲覧モード（配達員が見る画面）の臨時品目行。納品指示が入っている時だけ出す。 */
 .ya-extra-view{background:#fffdf5;border:1px solid #ede0bd;border-radius:10px;padding:9px 12px;margin:-6px 0 14px;font-size:12px;color:#8a6a1c;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .ya-extra-view-ttl{font-size:10px;font-weight:700;letter-spacing:.1em;color:#a1791f;width:100%}
@@ -117,13 +129,68 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .cm-empty{font-size:12px;color:#aaa;font-style:italic;padding:6px 0}
 
 /* 保存ボタン */
-.save-bar{position:sticky;bottom:0;background:linear-gradient(to top,rgba(245,241,232,1) 60%,rgba(245,241,232,0));padding:14px 0 4px;margin-top:8px}
+/* 【2026-09-10】position:sticky をやめた。sticky bottom:0 は viewport 下端＝
+   z-index:100 の固定フッター(.footer 高さ52px)の裏に潜り込むため、スクロール
+   途中では保存ボタンが黒いフッターに隠れて見えなかった。文書末尾に置く通常の
+   ボタンに戻し、常時見える導線は下の .unsaved-bar（フッター直上に固定）が担う。 */
+.save-bar{padding:14px 0 4px;margin-top:8px}
 .save-btn{width:100%;padding:14px;background:var(--green);color:#fff;border:none;border-radius:var(--r);font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;letter-spacing:.04em;box-shadow:0 2px 8px rgba(45,122,79,.3)}
 .save-btn:active{opacity:.85}.save-btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* 未保存バー（編集モードで未保存の変更があるときだけ固定表示）。
+   位置は「🏠 ホームに戻る」フッター(高さ52px)の直上。重ならないよう bottom:52px、
+   z-index はフッター(100)より下の 99。件数は出さず「未保存」と保存ボタンだけ。 */
+.unsaved-bar{position:fixed;left:0;right:0;bottom:52px;z-index:99;display:flex;align-items:center;gap:10px;padding:9px 16px;background:rgba(253,251,247,.97);border-top:1px solid var(--border);box-shadow:0 -2px 10px rgba(0,0,0,.07)}
+.unsaved-bar[hidden]{display:none}
+.unsaved-lbl{flex:1;min-width:0;font-size:12px;font-weight:700;color:var(--orange);letter-spacing:.06em}
+/* 保存中は落ち着いた灰、失敗・未確認は赤／黄。文字色だけ差し替える（位置は不変） */
+.unsaved-bar.sb-saving .unsaved-lbl{color:#5b7a99}
+.unsaved-bar.sb-failed  .unsaved-lbl{color:#b71c1c}
+.unsaved-bar.sb-unknown .unsaved-lbl{color:#8a6100}
+.unsaved-bar .retry-btn{width:auto;flex:none;padding:11px 20px;font-size:14px;box-shadow:none;background:#b71c1c}
+.unsaved-bar.sb-unknown .retry-btn{background:#8a6100}
+.unsaved-bar .save-btn{width:auto;flex:none;padding:11px 22px;font-size:14px;box-shadow:none}
+/* 固定バーが出ている間は、文書末尾のコンテンツがバーに隠れないよう下端余白を増やす */
+body.has-unsaved{padding-bottom:120px}
+/* 同じボタンを二重に見せない。固定バーが出ている間は文書末尾の保存バーを隠す */
+body.has-unsaved .save-bar{display:none}
+/* トースト(bottom:70px)は固定バーの上に逃がす。重なると保存ボタンが読めなくなる */
+body.has-unsaved .toast{bottom:130px}
+
+/* 離脱警告モーダル（アプリ内リンクからの離脱時。price-modal の枠を再利用） */
+.leave-modal-msg{font-size:12px;color:var(--sub);line-height:1.7;text-align:center;margin-bottom:14px}
+.leave-modal-btns{display:flex;flex-direction:column;gap:8px}
+.leave-modal-btns button{width:100%;padding:11px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;border:none}
+.leave-save{background:var(--green);color:#fff}
+.leave-go{background:#fdecea;color:#b71c1c}
+.leave-cancel{background:#f0ede6;color:#666}
 
 /* 最終更新表示（目立たせる） */
 .last-upd{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink);background:#fff;border:1px solid var(--border);border-left:4px solid var(--green);border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow);letter-spacing:.02em}
 .last-upd.none{color:#b71c1c;border-left-color:#d32f2f;background:#ffebee}
+
+/* 農林公園の休み（2026-12-22）。当日は最上段に赤い帯（スクロールしても見える）・欄はグレー */
+.nk-band{position:sticky;top:0;z-index:90;background:#c62828;color:#fff;font-size:17px;font-weight:700;text-align:center;line-height:1.4;padding:12px 10px;margin:-16px -16px 14px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.nk-line{padding:6px 14px;font-size:12.5px;color:#455a64;background:#f5f7f8;border-bottom:1px solid var(--border)}
+.nk-line.old{color:#8d6e63}
+.nk-stale{padding:7px 14px;font-size:12.5px;font-weight:700;color:#795548;background:#fff8c4;border-bottom:1px solid #f0d860}
+.nk-today{padding:8px 14px;font-size:20px;font-weight:700;color:#b71c1c;background:#eceff1;border-bottom:1px solid var(--border);text-align:center;letter-spacing:.1em}
+.cm-card.nk-off{background:#eceff1}
+.cm-card.nk-off .cm-hdr{background:#cfd8dc}
+
+/* 全経路共通の連絡事項（2026-12-03）。閲覧モードの最上段・編集モードは売上の下で入力 */
+.memo-box{background:#fff8e1;border:1px solid #ffcc80;border-left:6px solid #e65100;border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+.memo-ttl{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#e65100;letter-spacing:.04em;margin-bottom:6px}
+.memo-upd{font-size:11px;font-weight:400;color:#8d6e63;white-space:nowrap;letter-spacing:0}
+.memo-text{font-size:17px;font-weight:700;color:var(--ink);line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.memo-box textarea{width:100%;min-height:72px;font-family:inherit;font-size:16px;line-height:1.5;padding:8px 10px;border:1px solid #ffb74d;border-radius:8px;background:#fff;resize:vertical}
+.memo-acts{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
+.memo-acts button{font-family:inherit;font-size:14px;font-weight:700;border:none;border-radius:8px;padding:8px 16px;cursor:pointer}
+.memo-acts .memo-save{background:#e65100;color:#fff}
+.memo-acts .memo-clear{background:#f0ede6;color:#666}
+.memo-acts button:disabled{opacity:.45;cursor:default}
+.memo-st{font-size:12px;color:#8d6e63}
+.memo-st.err{color:#c62828;font-weight:700}
 
 /* ヤオコー統合表（閲覧モード） */
 .ya-tbl-wrap{background:#fff;border:1px solid var(--border);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);margin-bottom:14px}
@@ -140,7 +207,25 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .zan-mini{font-size:11px;color:var(--orange);font-weight:600;background:#fff3e0;border-radius:4px;padding:2px 6px;display:inline-block;margin-left:6px;vertical-align:middle}
 .zan-mini.none{background:#f2f2f2;color:#aaa}
 
+/* 閲覧モードの臨時品目の表（2026-11-07）。定番の表と同じ形・黄土色 */
+.xv-lbl{color:#a1791f}
+.xv-wrap{border-color:#e0c97f;background:#fffdf5}
+.xv-wrap .ya-tbl th{background:#fbf3dc;color:#8a6a1c;border-bottom-color:#e0c97f}
+.xv-wrap .ya-tbl th:first-child{color:#a1791f}
+.xv-wrap .nh-val{color:#8a6a1c}
+.xv-wrap .nh-val.zero{color:#d8cfb5}
+.xv-wrap .ya-tbl tr.total-row{background:#fbf3dc;border-top:2px solid #e0c97f}
+.xv-wrap .ya-tbl tr.total-row td:first-child{color:#8a6a1c}
 /* 全ルート総合計（編集モード最上段） */
+/* 今日の売上（エスマルシェの販売数×単価）。編集モードの最上段。エスマルシェと一致すれば最新 */
+.uriage{background:#fff;border:1px solid var(--border);border-left:4px solid var(--green);border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+.uriage-main{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.uriage-ttl{font-size:13px;font-weight:700;color:var(--green);letter-spacing:.04em}
+.uriage-v{font-size:28px;font-weight:700;color:var(--ink);font-family:'Inter','Noto Sans JP',sans-serif;line-height:1.1}
+.uriage-sub{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub);margin-top:4px}
+.uriage-sub b{font-size:16px;color:var(--ink);font-family:'Inter','Noto Sans JP',sans-serif}
+.uriage-note{font-size:11px;color:var(--sub);margin-top:4px}
+.uriage-upd{white-space:nowrap;font-size:11px;font-weight:400;color:var(--sub);margin-left:6px;font-family:'Noto Sans JP',sans-serif}
 .all-total{background:#fff;border:1px solid var(--border);border-left:4px solid var(--green);border-radius:10px;padding:12px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
 .all-total-ttl{font-size:11px;font-weight:700;color:var(--green);letter-spacing:.08em;margin-bottom:8px}
 .all-total-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
@@ -178,6 +263,13 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .nippo-link-wrap{padding:12px 16px 0}
 .nippo-link-btn{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;border-radius:18px;padding:6px 14px;text-decoration:none;font-size:12px;font-weight:600;letter-spacing:.02em;box-shadow:var(--shadow)}
 .nippo-link-btn:active{opacity:.8}
+
+/* 【2026-10-04】最新だけを表示する。取得できなければ数字は出さず、再取得だけを置く（前回の数字を見る手段は設けない） */
+.mode-btn:disabled{opacity:.35;cursor:not-allowed}
+.fail-btns{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:10px}
+.fail-btns button{font-family:inherit;font-size:13px;font-weight:700;padding:10px 18px;border-radius:8px;cursor:pointer}
+.fail-btns .retry-btn{margin-top:0}
+.zaiko-asof button{margin-left:6px;padding:2px 8px;font-family:inherit;font-size:10px;font-weight:700;color:#5b7a99;background:#fff;border:1px solid #b0bec5;border-radius:10px;cursor:pointer;letter-spacing:0}
 </style>
 </head>
 <body>
@@ -209,35 +301,120 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
   <div class="route-tabs" id="routeTabs">
   </div>
 </div>
-<div class="nippo-link-wrap"><a href="index.html" class="nippo-link-btn">📝 日報入力へ</a></div>
+<div class="nippo-link-wrap"><a href="index.html" class="nippo-link-btn" onclick="return goNippoInput(this)">📝 日報入力へ</a></div>
 <div id="app"><div id="loading"><div class="spinner"></div><br>読み込み中...</div></div>
 <div class="toast"><div class="toast-inner" id="toast"></div></div>
+<div class="unsaved-bar" id="unsavedBar" hidden><span class="unsaved-lbl" id="unsavedLbl">● 未保存</span><span id="unsavedAct"><button class="save-btn" onclick="doSave()">💾 保存する</button></span></div>
 <footer class="footer"><a href="https://sakae-garden.github.io/">🏠 ホームに戻る</a></footer>
 <script src="shared-stores.js"></script>
+<script src="irai-notice.js"></script>
+<script src="fetch-log.js"></script>
+<script src="nippo-api.js"></script>
+<script src="unsent-notice.js"></script>
 <script>
 var API_URL = 'https://script.google.com/macros/s/AKfycbwe8_3Dp1U7an5wPVt8T2c2AXT6ltwM-T-bquI5IdGk4-uNCHtvd1Ifhn4MRv1-Oegp/exec';
-// スナップショット配信URL（GCS+CORS+publicRead。フロントの初期表示を高速化する）
+// スナップショット配信URL（GCS）。【2026-10-04】納品指示の表示には使わない（getHaitatsu はシートを直接読むので、
+// スナップショットが GAS より新しいことは無い）。残す理由はテスト環境の判定（下の IS_TEST_ENV）だけ。
 var SNAPSHOT_URL = 'https://storage.googleapis.com/sakae-garden-snapshots/test/haitatsu.json';
-// 残在庫/販売数スナップショット（GASのgetYaokoZaiko代替。編集モード切替時のみ使用）
+// 残在庫/販売数スナップショット。【2026-10-04】GAS の応答に販売数だけ取り込む（大きい＝新しいときだけ）。
+// GAS より先に描く材料にはしない。GAS が取れなければ使わない。
 var ZAIKO_SNAPSHOT_URL = 'https://storage.googleapis.com/sakae-garden-snapshots/test/zaiko.json';
-// スナップショット鮮度の上限（これより古ければGAS直取得へフォールバック）。朝の運用に十分な6時間。
+// スナップショット鮮度の上限（これより古い zaiko.json は取り込まない）。
 var SNAPSHOT_MAX_AGE_MS = 6 * 3600 * 1000;
+// 配信確認用マーカー。本番URLの実応答にこの文字列が含まれるかで反映を判定する。
+var ZAIKO_REVALIDATE_BUILD = 'zaiko-revalidate-20260816';
+// 未保存対策（固定バー＋下書き3層）の配信確認マーカー。
+var UNSAVED_GUARD_BUILD = 'unsaved-guard-20260910';
+// 臨時品目を消すまで残す（件1 案A・いつまでの選択なし）の配信確認マーカー。
+var EXTRAS_UNTIL_BUILD = 'extras-keep-20260929';
+// 店舗依頼ボードのアラート（irai-notice.js）の配信確認マーカー。
+var IRAI_BOARD_BUILD = 'irai-board-20261003';
 var YAOKO_PRICES = ['¥99','¥198','¥398','¥598'];
 
-// SWR用 localStorage キー。/nippo/test/ は本番と同一オリジンで localStorage を共有するため、
+// localStorage キー。/nippo/test/ は本番と同一オリジンで localStorage を共有するため、
 // スナップショットURL(/test/)で環境を判定してキーを分ける。本番のキー名は従来のまま。
-// index.html も同じ規則で haitatsu_latest を読むので、両者のキーは常に一致する。
 var IS_TEST_ENV = String(SNAPSHOT_URL).indexOf('/test/') > -1;
 function lsKey(base){ return base + (IS_TEST_ENV ? '_test' : ''); }
-var LS_HAITATSU_CACHE = lsKey('haitatsu_cache_v1');
-var LS_HAITATSU_LATEST = lsKey('haitatsu_latest');
-// 残在庫/販売数のSWRキャッシュ。既存の haitatsu_cache_v1 は納品数(items)と
-// lastUpdated しか持たないため専用キーを新設する。必ず lsKey() 経由（環境別分離）。
-var LS_ZAIKO_CACHE = lsKey('zaiko_cache_v1');
+// 【2026-10-29】見ていた経路（小川・籠原・坂戸）を、配達商品情報と日報入力の間で引き継ぐ（杉さん要望）。
+// 優先順：URLの ?route=経路ID → この端末で最後に見た経路 → 一番左。経路はIDで覚える（並び・ラベルが変わってもずれない）。
+var LS_LAST_ROUTE = lsKey('last_route_v1');
+function _routeIdxById(id){ if(typeof ROUTES==='undefined' || !id) return -1; for(var i=0;i<ROUTES.length;i++){ if(ROUTES[i].id===id) return i; } return -1; }
+function _rememberRoute(idx){ try{ if(typeof ROUTES!=='undefined' && ROUTES[idx]) localStorage.setItem(LS_LAST_ROUTE, ROUTES[idx].id); }catch(e){} }
+// ブラウザの「戻る」でこの画面が前の状態のまま復元されたとき（bfcache）も、最後に見た経路に合わせる
+window.addEventListener('pageshow', function(e){
+  if(!e.persisted) return;
+  var i=-1; try{ i=_routeIdxById(localStorage.getItem(LS_LAST_ROUTE)||''); }catch(err){}
+  if(i>=0 && i!==state.route && state.mode!=='edit') switchRoute(i);
+});
+function _initialRouteIdx(){
+  var id='', i=-1;
+  try{ id = new URLSearchParams(location.search).get('route') || ''; }catch(e){}
+  i = _routeIdxById(id);
+  if(i>=0){
+    _rememberRoute(i);
+    // 引き継いだら URL から外す（このあとタブを切り替えて再読み込みしたときに、引き継ぎ元の経路へ戻らないように）
+    try{ var u=new URL(location.href); u.searchParams.delete('route'); history.replaceState(history.state,'',u.pathname+u.search+u.hash); }catch(e){}
+    return i;
+  }
+  try{ id = localStorage.getItem(LS_LAST_ROUTE) || ''; }catch(e){}
+  i = _routeIdxById(id);
+  return i>=0 ? i : 0;
+}
+// 【2026-10-04 廃止】納品数・残在庫/販売数を端末に残していたキー（haitatsu_cache_v2・haitatsu_latest・
+// zaiko_cache_v1）。前回の数字を画面に出す手段は設けない（杉さん決定 2026-10-04）ので、端末にも残さない。
+// 起動時に、以前の版が残した値を消す（index.html も haitatsu_latest を消す）。
+// 【2026-10-06 廃止】保存ボタンを押していない入力の下書き（haitatsu_draft_v1）。アプリを消したら破棄する
+// （杉さん要望 2026-10-06）。以前の版が残した下書きもここで消す。保存ボタンを押した分の退避（haitatsu_pending_v1）は残す。
+['haitatsu_cache_v2','haitatsu_latest','zaiko_cache_v1','haitatsu_draft_v1'].forEach(function(k){
+  try{ localStorage.removeItem(lsKey(k)); }catch(e){}
+});
+// 【2026-09-29】保存と送信の記録（GAS の「保存送信ログ」シート）に付ける端末IDと画面の版。
+// 端末IDはこの端末で一度だけ作るランダムな値（index.html と同じキーを共有＝同じ端末は同じID）。
+// 氏名・電話番号などは入れない。localStorage が使えない端末では画面を開くたびに変わる。
+var PAGE_BUILD = 'route-memo-20261203';   // 画面を変えて出すときに更新する（記録の「画面の版」）
+var LS_DEVICE_ID = lsKey('device_id_v1');
+var _deviceIdMemo = '';
+function _deviceId(){
+  if(_deviceIdMemo) return _deviceIdMemo;
+  var id='';
+  try{ id=localStorage.getItem(LS_DEVICE_ID)||''; }catch(e){}
+  if(!/^[0-9a-z]{6,20}$/.test(id)){
+    id=Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+    try{ localStorage.setItem(LS_DEVICE_ID,id); }catch(e){}
+  }
+  return (_deviceIdMemo=id);
+}
+function _auditQuery(extra){
+  var q='&dev='+encodeURIComponent(_deviceId())+'&ver='+encodeURIComponent(PAGE_BUILD);
+  Object.keys(extra||{}).forEach(function(k){ q+='&'+k+'='+encodeURIComponent(String(extra[k])); });
+  return q;
+}
+// 【2026-10-06】取得の記録（fetch-log.js。失敗・遅れを GAS の「取得記録」シートへ送る）。読み込めなかった端末では何もしない
+if(window.FetchLog) FetchLog.init({ screen:'haitatsu', api:API_URL, test:IS_TEST_ENV, ver:PAGE_BUILD });
+function _flAttempt(action){ return window.FetchLog ? FetchLog.attempt(action) : { req:function(){ return null; }, bad:function(){}, ok:function(){}, fail:function(){}, abandon:function(){} }; }
 
-var state = { mode:'view', route:0, data:{}, zaiko:{}, zaikoExtras:{}, zaikoDataDate:'', lastUpdated:'', dirty:false, loaded:false,
-              zaikoLoaded:false, zaikoLoading:false, zaikoError:false, zaikoFromCache:false, zaikoFetched:false,
-              dataStale:false };
+var state = { mode:'view', route:_initialRouteIdx(), data:{}, zaiko:{}, zaikoExtras:{}, zaikoDataDate:'', lastUpdated:'', dirty:false, loaded:false,
+              // 全経路共通の連絡事項（2026-12-03）。memo={text,at}＝サーバの最新／memoDraft＝入力中（null＝未入力）
+              memo:{ text:'', at:'' }, memoDraft:null, memoSaving:false, memoMsg:null,
+              // saveState: '' | 'saving'（件C / 固定バーの表示に使う。'failed'・'unknown' は 2026-10-06 に廃止）
+              saveState:'',
+              zaikoLoaded:false, zaikoLoading:false, zaikoError:false, zaikoFetched:false,
+              // 【2026-08-16 追加】スナップショットを「初期表示用」、GAS getYaokoZaiko を
+              // 「再検証用」に位置づけたことで増えた状態。
+              //   zaikoFromGas   : 一度でも GAS の値で確定したか（スナップショットの逆行を防ぐ）
+              //   zaikoRevalidating: GAS再検証が飛んでいる最中
+              //   zaikoGasAt     : 最後に GAS 再検証が成功した時刻(ms)。鮮度表示と再検証の間引きに使う
+              //   zaikoChanged   : 再検証で数字が変わった {店舗価格} の集合。短時間ハイライトに使う
+              //   zaikoSrc       : 出どころ別の生データ。表示は gas と snap のマージ結果（件A / 2026-09-21。2026-10-04 から端末に残した値は入れない）
+              zaikoFromGas:false, zaikoRevalidating:false, zaikoGasAt:0, zaikoChanged:null,
+              zaikoSrc:{ gas:null, snap:null },
+              // 【2026-10-04】最新だけを表示する（下の「最新だけを表示する」）。
+              //   view      : 納品指示の表示 'loading' 取得中 / 'fresh' 最新 / 'failed' 取得失敗
+              //   freshAt   : 最新を受け取った時刻(ms)。復帰時に取り直すかの判定に使う
+              //   zaikoView : 残在庫/販売数 'none' 未取得 / 'loading' / 'fresh' / 'failed'
+              //   zaikoSnapPending : zaiko.json を取得中（GAS が先に届いたら少しだけ待つ）
+              view:'loading', freshAt:0, retrying:false,
+              zaikoView:'none', zaikoSnapPending:false, zaikoRecheckFailed:false };
 
 var today = new Date();
 var DAYS = ['日','月','火','水','木','金','土'];
@@ -252,7 +429,31 @@ var yesterdayStr = (function(){
 // extrasDate === todayStr（入力日一致）だと入力した翌朝に必ず消えていた
 // （8/11夜入力の¥300 12店舗・115個が8/12朝に全滅）。
 // 入力日D の指示は D（入力日）と D+1（配達日）に有効、D+2 で自動失効とする。
-function _extrasAlive(d){ return !!d && String(d) >= yesterdayStr; }
+//
+// 【2026-08-14 修正】「当日＋前日」だけでは塞ぎ切れていなかった。有効期間内の
+// 既存セットを編集しても extrasDate を延ばさない設計だったため、前日日付のまま
+// 生き残っているセットを前夜に編集した分だけが翌朝に失効していた
+// （8/13夜に編集した坂戸千代田店の¥300×4 が 8/14朝に消失）。
+// 対象日(extrasDate)と最終編集日(extrasTouched)を分離し、どちらかが「当日または
+// 前日」なら生存とする。
+//   ・extrasDate    … その指示が「いつの分か」。新規セット作成時のみ刻み、以後動かさない。
+//   ・extrasTouched … 人が実際に数値を入力した最終日。編集のたびに当日で更新する。
+// 人の入力がない限り延びないので、放置された品目は最終入力日から2日で自然に失効する。
+// touched を持たない旧形式データは extrasDate だけで判定する（後方互換）。
+//
+// 【2026-09-29 廃止 → 消すまで残す】上の「2日で失効」は、大袋¥360 を臨時品目で
+// 常設運用すると、前夜に数を打ち直さなかった店舗の分が翌朝黙って消えた（9/29 皆野・児玉バイパス）。
+// 失効の自動判定をやめ、臨時品目は大袋もチラシも、手で消す（数を空欄にする・×）まで残す。
+// 「いつまで」は選ばせない（杉さん判断 2026-09-29 12:09：終了日を設定する作業をしたくない）。
+// entry.extrasUntil（品目ごとの終了日。GAS が保存・読み出しする）は、この画面では常に ''（消すまで）で送る。
+// index.html の自動入力は _extraAliveOn（終了日が入っていれば除外）のままだが、終了日が入らないので全品目が対象。
+// extrasDate（臨時品目のセットを起こした日）は見出しの「追加から◯日」に使う。extrasTouched は旧版の画面のため。
+// 保存の照合用（終了日の読み取り。画面の判定には使わない）
+function _extraUntil(e, price){
+  var u = e && e.extrasUntil;
+  var v = String((u && typeof u === 'object' && u[price]) || '').slice(0,10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+}
 document.getElementById('hDate').textContent = today.getFullYear()+'年'+(today.getMonth()+1)+'月'+today.getDate()+'日（'+DAYS[today.getDay()]+'）';
 
 // ============ jsonp ============
@@ -270,9 +471,14 @@ document.getElementById('hDate').textContent = today.getFullYear()+'年'+(today.
 //           成立していた保存を捨てずに済む（無駄な再送を止められる）。
 // 実測(2026-08-05, テストGAS): submit/saveHaitatsu とも p50≈3〜5秒・
 // p90≈9〜13秒。まれに 20〜70秒の外れ値と 404/HTML中間ページが出る。
+// opts.flog: 取得の記録（fetch-log.js の A.req()）。打ち切り・エラー・到着を伝えるだけで、動きは変えない。
 var cbIdx=0;
+// 読み取りは nippo-api.js の切り替え表で GAS／Cloud Run を選ぶ。
+// nippo-api.js を読み込めなかったときは今の jsonp をそのまま使う
+function apiJsonp(url,base,onOk,onErr,timeoutMs,opts){ if(window.NippoApi) return NippoApi.jsonp(url,base,onOk,onErr,timeoutMs,opts); return jsonp(url,base,onOk,onErr,timeoutMs,opts); }
 function jsonp(url,base,onOk,onErr,timeoutMs,opts){
   opts = opts || {};
+  var fl = opts.flog || null;
   var n=base+'_'+(cbIdx++), s=document.createElement('script');
   var settled=false;   // onOk/onErr のいずれかを呼び終えた
   var disposed=false;  // 後片付け済み
@@ -285,14 +491,16 @@ function jsonp(url,base,onOk,onErr,timeoutMs,opts){
   }
   window[n]=function(d){
     clearTimeout(t);
+    if(fl) fl.arrive(settled);
     if(!settled){ settled=true; dispose(); onOk(d); return; }
     // タイムアウト後に遅れて届いた応答
     dispose();
     if(opts.onLate){ try{ opts.onLate(d); }catch(e){} }
   };
-  function failNow(){
+  function failNow(kind){
     if(settled) return;
     settled=true;
+    if(fl) fl.fail(kind);
     if(opts.onLate && opts.lateGraceMs>0){
       // script タグとコールバックは猶予時間だけ残し、遅延到着を拾えるようにする
       lt=setTimeout(dispose, opts.lateGraceMs);
@@ -301,15 +509,80 @@ function jsonp(url,base,onOk,onErr,timeoutMs,opts){
     }
     if(onErr) onErr();
   }
-  t=setTimeout(failNow, timeoutMs||45000);
+  t=setTimeout(function(){ failNow('timeout'); }, timeoutMs||45000);
   s.onload=function(){
     // script は実行完了したが window[n] が呼ばれていなければ失敗扱い
     if(settled) return;
-    setTimeout(function(){ if(!settled) failNow(); },200);
+    setTimeout(function(){ if(!settled) failNow('html'); },200);
   };
-  s.onerror=function(){ failNow(); };
+  s.onerror=function(){ failNow('error'); };
   s.src=url+(url.indexOf('?')>-1?'&':'?')+'callback='+n;
   document.body.appendChild(s);
+}
+
+// ============ 最新の取得（fukurodashi.html・irai.html と同じもの。2026-10-04 失敗画面を減らす）============
+// GAS は一時的に詰まる（2026-10-04 17:31〜17:33 に10〜80秒）・404 を返す（Cloud Run の記録で月約71回）ことがある。
+// 電波があれば失敗の画面をほぼ出さないために、1回の試行を次のようにする。
+//   ・1本目を出し、4秒応答が無いか、1本目がすぐエラー（404・5xx・通信エラー・形の違う応答）で返ったら2本目を出す。
+//     1回の試行で出すのは最大2本。2本とも失敗・見切り（10秒）で、その試行は失敗
+//   ・見切った後も90秒の間は遅れて届いた応答を受け取る（同じ世代の最初の成功だけを使う）
+//   ・失敗したら 5秒後・15秒後、以後60秒ごとに自動で取り直す（成功するまで。GAS の実行は失敗中でも1分に最大2〜6回）
+//   ・load()：それまでの応答を捨てて取り直す（起動・月の切り替え・復帰で数字を消したとき）
+//     retry()：手動の再取得（取得中なら何もしない）
+//     kick()：復帰・回線切替のとき。始めてから4秒以上たった試行は捨てて出し直す（日報の納品指示と同じ）
+// o.send(onOk, onErr, onLate, timeoutMs, lateMs) で1本出す。o.isOk(res) が真の応答を成功とする。
+// o.onData(res) は成功のとき、o.onFail() は試行が失敗したとき（自動の取り直しは続く）。
+// o.keepRetrying() が偽のときは自動の取り直しを止める（省略時は続ける）。
+// o.action は取得の記録（fetch-log.js）に書く API 名。send の6番目の引数を jsonp の opts.flog に渡す。
+function makeLatestFetcher(o){
+  var T = { timeout:10000, hedge:4000, late:90000, delays:[5000, 15000], every:60000 };
+  var gen = 0, won = -1, busy = false, startedAt = 0, fails = 0, retryT = null, curA = null;
+  function attempt(){
+    clearTimeout(retryT); retryT = null;
+    var g = gen, done = false, inflight = 0, fired = 0, hedgeT = null;
+    var A = curA = _flAttempt(o.action);
+    busy = true; startedAt = Date.now();
+    function take(res){
+      if(g !== gen || won === g) return true;   // 捨てた世代・もう受け取った
+      if(!o.isOk(res)){ A.bad(res); return false; }
+      won = g; fails = 0; busy = false;
+      done = true; clearTimeout(hedgeT); clearTimeout(retryT); retryT = null;
+      A.ok();
+      o.onData(res);
+      return true;
+    }
+    function failOne(){
+      if(done || g !== gen || won === g) return;   // 前の試行の遅れた応答ですでに成功していれば何もしない
+      if(fired < 2){ clearTimeout(hedgeT); hedgeT = null; fire(); return; }   // すぐエラーなら4秒を待たずに2本目
+      if(inflight > 0) return;   // もう1本がまだ返っていない
+      done = true; busy = false; fails++;
+      if(!o.keepRetrying || o.keepRetrying()){
+        retryT = setTimeout(function(){ retryT = null; if(g === gen && won !== g && (!o.keepRetrying || o.keepRetrying())) attempt(); },
+          fails <= T.delays.length ? T.delays[fails-1] : T.every);
+      }
+      A.fail();
+      o.onFail();
+    }
+    function fire(){
+      fired++; inflight++;
+      o.send(function(res){ inflight--; if(!take(res)) failOne(); },
+             function(){ inflight--; failOne(); },
+             function(res){ take(res); }, T.timeout, T.late, A.req());
+    }
+    fire();
+    hedgeT = setTimeout(function(){ hedgeT = null; if(!done && g === gen && won !== g && fired < 2) fire(); }, T.hedge);
+  }
+  return {
+    load: function(){ if(curA) curA.abandon(); gen++; fails = 0; attempt(); },
+    retry: function(){ if(busy || won === gen) return; attempt(); },
+    kick: function(){
+      if(busy && Date.now() - startedAt < T.hedge) return;
+      if(curA) curA.abandon();
+      gen++; attempt();
+    },
+    stop: function(){ gen++; busy = false; clearTimeout(retryT); retryT = null; },
+    busy: function(){ return busy; }
+  };
 }
 
 // ============ utility ============
@@ -339,7 +612,7 @@ function updPrice(storeName, price, val){
   if(!state.data[storeName]) state.data[storeName]={prices:{}};
   if(!state.data[storeName].prices) state.data[storeName].prices={};
   state.data[storeName].prices[price] = val;
-  state.dirty = true;
+  _setDirty(true);
   // 店舗小計・全ルート総合計・この経路合計を即時更新（入力ミス検算用）
   updateStoreSubtotal(storeName);
   updateAllRoutesTotal();
@@ -348,23 +621,44 @@ function updPrice(storeName, price, val){
 function updComment(storeName, val){
   if(!state.data[storeName]) state.data[storeName]={};
   state.data[storeName].comment = val;
-  state.dirty = true;
+  _setDirty(true);
 }
 
-// ============ 臨時品目（その日限りの価格）============
+// ============ 臨時品目（定番外の価格。消すまで残る）============
 // 【設計 2026-08-11】
 // チラシ割引（178/188/158…毎回変わる）は常設列を作らず、店舗エントリの
 // entry.extras = {'¥178':'30'} / entry.extrasDate = 'YYYY-MM-DD' に持つ。
 //   ・entry.prices（既存4価格）には絶対に入れない。したがって
 //     経路合計・全ルート総合計・店舗小計・産地シール消費(¥99)・
 //     値段ラベル(男衾/川本の固定4価格)のどれにも混ざらない。
-//   ・extrasDate が当日でないものは「持ち越さない」ため読み込み時に捨てる。
-//     ただし『残在庫がある間の参照表示』は state.zaikoExtras 側で出続ける。
+//   ・【2026-09-29】日付では外さない。数を空欄にするか × で消すまで、すべて有効。
+//     『残在庫がある間の参照表示』は従来どおり state.zaikoExtras 側で出続ける。
+// 戻り値は品目のコピー（読み取り専用に使う）。
 function extrasOf(storeName){
   var e = state.data[storeName];
   if(!e || !e.extras || typeof e.extras !== 'object') return {};
-  if(!_extrasAlive(e.extrasDate)) return {};   // 前々日以前の指示は失効
-  return e.extras;
+  var out = {};
+  Object.keys(e.extras).forEach(function(p){ out[p] = e.extras[p]; });
+  return out;
+}
+// 見出しの「追加から◯日」の起点。臨時品目のセットを起こした日（extrasDate）、
+// 分からなければ最終編集日（extrasTouched）。どちらも無ければ ''。
+function _extraAddedDay(e){
+  var d = String((e && e.extrasDate) || '').slice(0,10);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(d)) return d;
+  d = String((e && e.extrasTouched) || '').slice(0,10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : '';
+}
+// 'YYYY-MM-DD' 同士の日数差（to − from。端末の暦で数える）
+function _daysBetween(from, to){
+  function p(s){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); return Date.UTC(+m[1], +m[2]-1, +m[3]); }
+  return Math.round((p(to) - p(from)) / 86400000);
+}
+function _extraAgeLabel(e){
+  var d = _extraAddedDay(e);
+  if(!d) return '';
+  var n = _daysBetween(d, todayStr);
+  return n <= 0 ? '今日追加' : ('追加から'+n+'日');
 }
 // 参照用（日報で発生した臨時品目の残在庫/販売数）
 function extraZanFor(storeName, price){
@@ -404,46 +698,60 @@ function updExtraPrice(storeName, price, val){
   if(YAOKO_PRICES.indexOf(price) > -1) return;        // 既存価格は臨時にしない
   if(!state.data[storeName]) state.data[storeName]={};
   var e = state.data[storeName];
-  if(!e.extras || typeof e.extras !== 'object' || !_extrasAlive(e.extrasDate)){
-    // 新しくセットを起こすときだけ当日を刻む
+  if(!e.extras || typeof e.extras !== 'object'){
+    // 新しくセットを起こすときだけ対象日(extrasDate)を刻む（旧版の画面のため。判定には使わない）
     e.extras = {};
     e.extrasDate = todayStr;
   }
-  // 有効期間内の既存セットを編集した場合は extrasDate を書き換えない。
-  // 書き換えると編集のたびに期限が1日延び、いつまでも失効しなくなる。
+  if(!e.extrasUntil || typeof e.extrasUntil !== 'object') e.extrasUntil = {};
   e.extras[price] = val;
-  state.dirty = true;
+  if(!(price in e.extrasUntil)) e.extrasUntil[price] = '';
+  e.extrasTouched = todayStr;   // 人が数値を入れた日（旧版の画面のため。判定には使わない）
+
+  _setDirty(true);
   // 既存4価格の合計（at_/rt_・店舗小計）はここでは触らない＝臨時は既存合計に入らない。
   // 臨時は専用行(axt_/rxt_)だけをリアルタイム更新する。
   updateAllRoutesTotal();
   updateRouteTotal();
 }
-// 保存済みデータのうち、当日でない臨時指示を落とす（その日・その店舗限りの扱い）。
-function _purgeStaleExtras(items){
+// 【2026-09-29】旧 _purgeStaleExtras（失効した臨時指示を読込時に落とす）の後継。
+// 落とすのはやめ、臨時品目の各キーの終了日（extrasUntil）を ''（消すまで）にそろえるだけにする。
+// シートに終了日が残っていても（試験中の版で入れたもの）、この画面で保存すれば消すまでに戻る。
+// 保存で送る extrasUntil が「until を知っている画面からの保存」の印になる
+// （GAS は extrasUntil が無い保存＝旧版の画面からの保存では、シートの until を引き継ぐ）。
+// 渡されたオブジェクトを直接書き換えるので、必ずコピーを渡すこと（2026-08-14 の焼き付き事故）。
+function _normExtras(items){
   Object.keys(items || {}).forEach(function(nm){
     var e = items[nm];
     if(!e || typeof e !== 'object') return;
-    if(e.extras && !_extrasAlive(e.extrasDate)){
-      delete e.extras;
-      delete e.extrasDate;
-    }
+    if(!e.extras || typeof e.extras !== 'object'){ delete e.extrasUntil; return; }
+    var u = {};
+    Object.keys(e.extras).forEach(function(p){ u[p] = ''; });
+    e.extrasUntil = u;
   });
   return items;
 }
+function _parsePriceInput(v){
+  v = String(v).trim().replace(/[¥￥]/g,'').replace(/[,，]/g,'');
+  var n = parseInt(v,10);
+  if(!n || n<=0 || isNaN(n)){ alert('正の整数を入力してください'); return null; }
+  var label = '¥'+n;
+  // 【二重計上の遮断】既存4価格と同じ臨時品目は作らせない。
+  // ¥99 は産地シール消費の唯一の集計源なので特に重要。
+  if(YAOKO_PRICES.indexOf(label) > -1){
+    alert('既存価格('+label+')と同じです。使えません。\n既存価格は上の入力欄に入れてください。');
+    return null;
+  }
+  return label;
+}
+// 【2026-09-29】追加は品目（価格）だけで完了する。「いつまで」は聞かない（消すまで続ける）。
+// 残在庫・販売数だけで出ている行（指示なし）と同じ価格を追加したときは、その行が指示ありになる。
 function addExtraForStore(storeName){
   showPriceModal(function(v){
     if(v===null) return;
-    v = String(v).trim().replace(/[¥￥]/g,'').replace(/[,，]/g,'');
-    var n = parseInt(v,10);
-    if(!n || n<=0 || isNaN(n)){ alert('正の整数を入力してください'); return; }
-    var label = '¥'+n;
-    // 【二重計上の遮断】既存4価格と同じ臨時品目は作らせない。
-    // ¥99 は産地シール消費の唯一の集計源なので特に重要。
-    if(YAOKO_PRICES.indexOf(label) > -1){
-      alert('既存価格('+label+')と同じです。追加できません。\n既存価格は上の入力欄に入れてください。');
-      return;
-    }
-    if(storeExtraPrices(storeName).indexOf(label) > -1){
+    var label = _parsePriceInput(v);
+    if(!label) return;
+    if(extrasOf(storeName)[label] !== undefined){
       alert(label+'は既に追加されています');
       return;
     }
@@ -451,14 +759,88 @@ function addExtraForStore(storeName){
     renderRoute();
   });
 }
-// 金額入力モーダル（日報 index.html の showPriceModal と同一仕様：
-// type=text / inputmode=numeric / pattern=[0-9]* で数字テンキーが出る）
-function showPriceModal(cb){
+function _deleteExtraKey(storeName, price){
+  var e = state.data[storeName];
+  delete e.extras[price];
+  if(e.extrasUntil) delete e.extrasUntil[price];
+  if(!Object.keys(e.extras).length){
+    delete e.extras;
+    delete e.extrasDate;
+    delete e.extrasTouched;
+    delete e.extrasUntil;
+  } else {
+    e.extrasTouched = todayStr;   // 残った分は編集した扱い（旧版の画面のため）
+  }
+}
+// 価格の変更（例：大袋 ¥360→¥380）。店舗ごとの数はそのまま引き継ぐ。品目の「価格 ▾」から開く。
+// 対象は「この店舗だけ」か「この価格が入っている全店舗」。変更先の価格が既にある店舗は変えない。
+function changeExtraPrice(storeName, oldPrice){
+  showPriceModal(function(v){
+    if(v===null) return;
+    var label = _parsePriceInput(v);
+    if(!label) return;
+    if(label === oldPrice) return;
+    var all = Object.keys(state.data).filter(function(nm){
+      return extrasOf(nm)[oldPrice] !== undefined;
+    });
+    showChoiceModal(oldPrice+' → '+label+' に変えます',
+      '各店舗の数はそのまま引き継ぎます。',
+      [ { label: oldPrice+' が入っている全店舗（'+all.length+'店舗）', value: 'all' },
+        { label: 'この店舗だけ', value: 'one' } ],
+      function(scope){
+        if(scope===null) return;
+        var targets = scope === 'all' ? all : [storeName];
+        var done = [], skipped = [];
+        targets.forEach(function(nm){
+          var e = state.data[nm];
+          if(!e || !e.extras || !(oldPrice in e.extras)) return;
+          if(label in e.extras){ skipped.push(nm); return; }
+          if(!e.extrasUntil || typeof e.extrasUntil !== 'object') e.extrasUntil = {};
+          e.extras[label] = e.extras[oldPrice];
+          e.extrasUntil[label] = '';
+          delete e.extras[oldPrice];
+          delete e.extrasUntil[oldPrice];
+          e.extrasTouched = todayStr;
+          done.push(nm);
+        });
+        _setDirty(true);
+        renderRoute();
+        var msg = oldPrice+'→'+label+'（'+done.length+'店舗）。保存してください';
+        if(skipped.length){
+          alert(msg+'\n\n次の店舗は '+label+' が既にあるので変えていません：\n'
+            + skipped.map(function(nm){ return nm.replace('ヤオコー',''); }).join('、'));
+        } else showToast(msg);
+      });
+  }, { title: oldPrice+' を何円に変えますか（円）', ok: '次へ' });
+}
+// 選択肢モーダル（価格変更の対象の選択に使う）。cb(value) / キャンセルは null。
+function showChoiceModal(title, note, choices, cb){
   var ov=document.createElement('div');
   ov.className='price-modal-ov';
-  ov.innerHTML='<div class="price-modal"><div class="price-modal-ttl">追加する商品の価格（円）</div>'
+  var h='<div class="price-modal"><div class="price-modal-ttl">'+eH(title)+'</div>'
+    +(note ? '<div class="leave-modal-msg">'+eH(note)+'</div>' : '')
+    +'<div class="until-btns">';
+  choices.forEach(function(c, i){ h+='<button type="button" data-i="'+i+'">'+eH(c.label)+'</button>'; });
+  h+='</div><div class="price-modal-btns"><button type="button" class="price-modal-cancel">キャンセル</button></div></div>';
+  ov.innerHTML=h;
+  document.body.appendChild(ov);
+  var done=false;
+  function close(val){ if(done)return; done=true; if(ov.parentNode)ov.parentNode.removeChild(ov); cb(val); }
+  Array.prototype.forEach.call(ov.querySelectorAll('.until-btns button[data-i]'), function(b){
+    b.onclick=function(){ close(choices[parseInt(b.getAttribute('data-i'),10)].value); };
+  });
+  ov.querySelector('.price-modal-cancel').onclick=function(){ close(null); };
+  ov.addEventListener('click',function(e){ if(e.target===ov) close(null); });
+}
+// 金額入力モーダル（日報 index.html の showPriceModal と同一仕様：
+// type=text / inputmode=numeric / pattern=[0-9]* で数字テンキーが出る）
+function showPriceModal(cb, opts){
+  opts = opts || {};
+  var ov=document.createElement('div');
+  ov.className='price-modal-ov';
+  ov.innerHTML='<div class="price-modal"><div class="price-modal-ttl">'+eH(opts.title || '追加する商品の価格（円）')+'</div>'
     +'<input type="text" inputmode="numeric" pattern="[0-9]*" class="price-modal-inp" placeholder="例：178" maxlength="6">'
-    +'<div class="price-modal-btns"><button type="button" class="price-modal-cancel">キャンセル</button><button type="button" class="price-modal-ok">追加</button></div></div>';
+    +'<div class="price-modal-btns"><button type="button" class="price-modal-cancel">キャンセル</button><button type="button" class="price-modal-ok">'+eH(opts.ok || '次へ')+'</button></div></div>';
   document.body.appendChild(ov);
   var inp=ov.querySelector('.price-modal-inp');
   var done=false;
@@ -474,12 +856,8 @@ function rmExtraForStore(storeName, price){
   var ex = extrasOf(storeName);
   if(ex[price]===undefined) return;
   if(!confirm(price+' の臨時品目の納品指示を取り消しますか？')) return;
-  delete state.data[storeName].extras[price];
-  if(!Object.keys(state.data[storeName].extras).length){
-    delete state.data[storeName].extras;
-    delete state.data[storeName].extrasDate;
-  }
-  state.dirty = true;
+  _deleteExtraKey(storeName, price);
+  _setDirty(true);
   renderRoute();
 }
 // textarea を内容に合わせて自動リサイズ（スクロールなし・全文表示）
@@ -556,7 +934,7 @@ function extraTotalsFor(ids){
   ids.forEach(function(id){
     var def = STORE_DEFS[id];
     if(!def || def.type !== 'yaoko') return;      // 二重の防御
-    var ex = extrasOf(def.name);                  // 当日分のみ（extrasDate===todayStr）
+    var ex = extrasOf(def.name);                  // 納品指示のある臨時品目（消すまで残る）
     Object.keys(ex).forEach(function(p){
       if(YAOKO_PRICES.indexOf(p) > -1) return;
       if(!(p in m)) m[p] = 0;
@@ -594,6 +972,283 @@ function updateRouteTotal(){
     if(el) el.textContent = e.total;
   });
 }
+// ---- 売上（エスマルシェの販売数×単価）。編集モードの最上段に出す ----
+// 【2026-10-11 作り直し】杉さんの要望は「エスマルシェの画面の売上と同じ金額が出ること」。
+//   一致していれば、画面の販売数がエスマルシェの最新に更新されたと分かる（最新確認用）。
+//   旧版（10/06）は納品指示×単価を出していたため、エスマルシェと一致しなかった（誤実装）。
+// 計算：ヤオコー店舗の 販売数（state.zaiko＝画面の「売」と同じ値）× 単価 ＋ 臨時品目の販売数（state.zaikoExtras）× 価格。
+//   税・手数料は調整しない（エスマルシェも手数料控除前）。販売数がまだ無い日（hasSales=false）は 0 として数える。
+function uriageFor(ids){ return _uriageCalc(ids).yen; }
+// 金額（値引前）と販売点数を一緒に数える。点数はエスマルシェの点数と一致する（値引分も1点として数えられているため）
+function _uriageCalc(ids){
+  var yen = 0, pts = 0;
+  ids.forEach(function(id){
+    var def = STORE_DEFS[id];
+    if(!def || def.type !== 'yaoko') return;
+    var z = state.zaiko && state.zaiko[def.name];
+    if(z){
+      YAOKO_PRICES.forEach(function(p){
+        if(!z[p]) return;
+        var n = parseInt(z[p].sales, 10) || 0;
+        yen += _priceNum(p) * n; pts += n;
+      });
+    }
+    var zx = state.zaikoExtras && state.zaikoExtras[def.name];
+    if(zx){
+      Object.keys(zx).forEach(function(p){
+        if(YAOKO_PRICES.indexOf(p) > -1 || !zx[p]) return;
+        var n = parseInt(zx[p].sales, 10) || 0;
+        yen += _priceNum(p) * n; pts += n;
+      });
+    }
+  });
+  return { yen: yen, pts: pts };
+}
+function uriageAllRoutes(){ return uriageFor(allYaokoIds()); }
+function uriageForRoute(r){ return uriageFor(routeYaokoIds(r)); }
+function fmtYen(n){ return '¥' + String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+// 販売数が今日の最新として出ているときだけ金額を出す（取得中・失敗・前日の値のときは金額を出さない）
+function _uriageReady(){ return state.zaikoView === 'fresh' && state.zaikoDataDate === todayStr; }
+function _uriageState(){
+  if(state.zaikoView === 'fresh' && state.zaikoDataDate !== todayStr) return '今日の販売数はまだありません';
+  if(state.zaikoView === 'failed') return '販売数を取得できませんでした';
+  return '販売数を取得中…';
+}
+// 【2026-10-11 案C】金額はエスマルシェの「売上合計（税抜）」そのもの（値引後）。エスマルシェの画面と1円単位で一致する。
+// 応答に売上が無いとき（古い応答など）は、販売数×単価で代用せず「―」にする（値引前を値引後と見誤らせないため）。
+function _uriageEsm(ids){
+  var u = (state.zaikoUriage && state.zaikoUriage.by) || {}, yen = 0, n = 0;
+  ids.forEach(function(id){ var d = STORE_DEFS[id]; if(d && d.type === 'yaoko' && (d.name in u)){ yen += u[d.name]; n++; } });
+  return { yen: yen, n: n };
+}
+function _uriageHtml(){
+  var _rlabel = (typeof ROUTES!=='undefined' && ROUTES[state.route] && ROUTES[state.route].label) || 'この経路';
+  var ok = _uriageReady();
+  var ids = allYaokoIds(), rids = routeYaokoIds(state.route);
+  var esA = ok ? _uriageEsm(ids) : null, esR = ok ? _uriageEsm(rids) : null;
+  var has = ok && esA.n > 0;
+  var upd = (state.zaikoUriage && state.zaikoUriage.updateTime) || '';
+  var all = ok ? _uriageCalc(ids) : null, rt = ok ? _uriageCalc(rids) : null;
+  var fmtPts = function(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '点'; };
+  var note = !ok ? eH(_uriageState())
+           : !has ? ((state.zaikoUriage && state.zaikoUriage.seen) ? '今日の売上はまだありません' : '金額を取得できませんでした（販売点数は最新です）')
+           : (esA.n < ids.length ? '一部の店舗（' + (ids.length - esA.n) + '店）の売上がまだありません。' : '')
+             + 'エスマルシェの「売上合計（税抜）」と同じ値です（値引後）。更新回の時刻は目安';
+  return '<div class="uriage">'
+    + '<div class="uriage-main"><span class="uriage-ttl">💴 売上（エスマルシェ）</span><span class="uriage-v">' + (has ? fmtYen(esA.yen) : '―')
+    + (has && upd ? '<small class="uriage-upd">' + eH(upd) + ' 更新分</small>' : '') + '</span></div>'
+    + '<div class="uriage-sub"><span>販売点数</span><b>' + (ok ? fmtPts(all.pts) : '―') + '</b></div>'
+    + '<div class="uriage-sub"><span>このルート（' + eH(_rlabel) + '）</span><b>' + (has ? fmtYen(esR.yen) + ' ／ ' + fmtPts(rt.pts) : '―') + '</b></div>'
+    + '<div class="uriage-note">' + note + '</div>'
+    + '</div>';
+}
+// 販売数は入力で変わらないので、入力ごとの更新は不要（販売数の取得時に renderRoute で描き直される）。
+function updateUriage(){}
+
+// ============ 全経路共通の連絡事項（2026-12-03 杉さん承認）============
+// 配達する人全員に伝えたい連絡を1つだけ持つ。小川・籠原・坂戸のどの経路でも同じものを閲覧モードの最上段に出す。
+// 保存先は配達商品情報シートの1行（店舗名 MEMO_KEY・コメント列に {text, at} の JSON）。getHaitatsu の items に
+// そのまま載るので、読み込みの通信は増えない（GAS・Cloud Run とも変更なし。他の画面・集計は店舗名で引くので触れない）。
+// 商品の保存（doSave）とは別に、この1行だけを saveHaitatsu で送る（店舗名キーの upsert なので他の行は変わらない）。
+// state.data には入れない＝商品の保存の payload にも、照合（_payloadMatches）にも入らない。
+// 空にすると行は残るがコメントが空になり、getHaitatsu が返さなくなる＝枠ごと出ない。
+var ROUTE_MEMO_BUILD = 'route-memo-20261203';   // 本番反映の確認用マーカー
+var MEMO_KEY = '__全経路共通メモ__';
+function _memoParse(entry){
+  var raw = entry && entry.comment;
+  if(raw === undefined || raw === null || raw === '') return { text:'', at:'' };
+  var s = String(raw), o = null;
+  try { o = JSON.parse(s); } catch(e){}
+  if(o && typeof o === 'object' && typeof o.text === 'string') return { text:o.text, at:String(o.at || '') };
+  return { text:s, at:'' };   // シートを手で直した等で JSON でないときは本文として出す
+}
+function _memoUpdHtml(m){
+  return (m && m.text && m.at) ? '<span class="memo-upd">'+eH(fmtLastUpdated(m.at))+' 更新</span>' : '';
+}
+// 閲覧モードの最上段。空なら枠ごと出さない
+function _memoViewHtml(){
+  var m = state.memo;
+  if(!m || !String(m.text).trim()) return '';
+  return '<div class="memo-box" id="memoView"><div class="memo-ttl"><span>📢 全経路共通の連絡事項</span>'+_memoUpdHtml(m)+'</div>'
+       + '<div class="memo-text">'+eH(m.text)+'</div></div>';
+}
+function _memoStHtml(){
+  var m = state.memo || { text:'' };
+  if(state.memoMsg) return '<span class="memo-st'+(state.memoMsg.err?' err':'')+'">'+eH(state.memoMsg.txt)+'</span>';
+  if(state.memoDraft !== null && state.memoDraft !== m.text) return '<span class="memo-st">● 未保存（メモの「保存」を押すと全経路に出ます）</span>';
+  return '';
+}
+// 編集モード（売上の下）。経路を切り替えても同じ1つの欄
+function _memoEditHtml(){
+  var m = state.memo || { text:'', at:'' };
+  var v = (state.memoDraft !== null) ? state.memoDraft : m.text;
+  var busy = !!state.memoSaving;
+  return '<div class="memo-box memo-edit"><div class="memo-ttl"><span>📢 全経路共通の連絡事項（3経路すべての最上段に出ます）</span>'+_memoUpdHtml(m)+'</div>'
+       + '<textarea id="memoTa" rows="3" placeholder="配達する人全員に伝えたいこと（空なら表示されません）" oninput="updMemo(this.value)"'+(busy?' disabled':'')+'>'+eH(v)+'</textarea>'
+       + '<div class="memo-acts"><button class="memo-save" onclick="saveMemo()"'+(busy?' disabled':'')+'>💾 保存</button>'
+       + '<button class="memo-clear" onclick="clearMemo()"'+((busy || (!m.text && !v))?' disabled':'')+'>🗑 消す</button>'
+       + '<span id="memoSt">'+_memoStHtml()+'</span></div></div>';
+}
+function updMemo(v){
+  state.memoDraft = v;
+  state.memoMsg = null;
+  var el = document.getElementById('memoSt');
+  if(el) el.innerHTML = _memoStHtml();
+}
+function saveMemo(){
+  var m = state.memo || { text:'' };
+  _memoSend(state.memoDraft !== null ? state.memoDraft : m.text);
+}
+function clearMemo(){
+  if(!confirm('全経路共通の連絡事項を消します。3経路すべてから消えます。よろしいですか？')) return;
+  _memoSend('');
+}
+// 送信。応答なし・時間切れは getHaitatsu で照合してから送り直す（最大3回）。同じ内容の再送は結果が同じ（upsert）
+function _memoSend(text){
+  if(state.memoSaving) return;
+  text = String(text || '').replace(/\s+$/, '');
+  if(!text.trim()) text = '';
+  // 納品数の保存が送信中・未達のときは待ってもらう（メモの保存で最終更新が進むと、未達の納品数の
+  // 送り直し（_bgDecide）が「後から別の保存があった」と見なして止まるため）
+  var p = _readPending();
+  if(state.saveState === 'saving' || (p && !p.stop)){
+    state.memoMsg = { txt:'納品数の保存が終わってから、もう一度押してください', err:true };
+    renderRoute(); return;
+  }
+  var at = text ? _nowStamp() : '';
+  var payload = {}; payload[MEMO_KEY] = { comment: text ? JSON.stringify({ text:text, at:at }) : '' };
+  var reqId = 'M'+Date.now()+'_'+Math.random().toString(36).slice(2), tries = 0, done = false;
+  state.memoSaving = true; state.memoDraft = text; state.memoMsg = { txt:'保存中…' };
+  renderRoute();
+  function ok(){
+    if(done) return; done = true;
+    state.memoSaving = false; state.memo = { text:text, at:at }; state.memoDraft = null;
+    state.memoMsg = { txt: text ? '✅ 保存しました（全経路に出ます）' : '✅ 消しました' };
+    renderRoute();
+    showToast(text ? '✅ 連絡事項を保存しました' : '✅ 連絡事項を消しました');
+  }
+  function fail(msg){
+    if(done) return; done = true;
+    state.memoSaving = false; state.memoMsg = { txt:msg, err:true };
+    renderRoute();
+  }
+  function next(){
+    if(done) return;
+    if(++tries < 3) setTimeout(send, SAVE_RETRY_WAIT);
+    else fail('⚠ 保存を確認できませんでした。もう一度「保存」を押してください');
+  }
+  function verify(){
+    if(done) return;
+    apiJsonp(API_URL+'?action=getHaitatsu&_cb='+Date.now(), 'cb_memochk', function(res){
+      _applyIrai(res);
+      if(res && res.success && res.items){
+        var g = _memoParse(res.items[MEMO_KEY]);
+        if(g.text === text && g.at === at) return ok();
+      }
+      next();
+    }, next, VERIFY_TIMEOUT);
+  }
+  function send(){
+    if(done) return;
+    var url = API_URL+'?action=saveHaitatsu&data='+encodeURIComponent(JSON.stringify(payload))+'&_cb='+Date.now()+'_m'+tries;
+    try{ url += '&reqId='+encodeURIComponent(reqId) + _auditQuery({ via:'jsonp', n:tries+1 }); }catch(e){}
+    jsonp(url, 'cb_memosave', function(res){
+      if(res && res.success) return ok();
+      if(res && res.retryable) return next();
+      fail('⚠ 保存に失敗しました'+((res && res.error) ? '：'+res.error : ''));
+    }, function(){ setTimeout(verify, VERIFY_WAIT); }, SAVE_TIMEOUT, {
+      lateGraceMs: SAVE_LATE_GRACE,
+      onLate: function(res){ if(res && res.success) ok(); }
+    });
+  }
+  send();
+}
+// ============ 農林公園の休み（2026-12-22 杉さん依頼・テストまで）============
+// 休みの日はシートの1行（店舗名 NOURIN_KEY・コメント列に JSON）。全経路共通メモと同じ置き方で、getHaitatsu の
+// items にそのまま載る（GAS・Cloud Run とも変更なし）。state.data には入れない＝商品の保存で送り返さない。
+// 書くのは毎朝の自動処理（snapshot_writer.py → collectors/nourin_kyuen.py）だけ。この画面は読むだけ。
+//   { dates:[ 'YYYY-MM-DD', … ], url, checkedAt:'YYYY-MM-DDTHH:MM', ok:true|false, status:'ok'|'fail', failAt, failReason }
+// ホームページに文字で書いてある日だけ（「これからの休園日は」＋〈開園期間〉の外の年末年始）。
+// 第2・第4火曜などの決まりから計算しない（杉さん決定 2026-12-22 08:59・09:08）。
+// 「更新できていない」＝ fail（①接続できない ②休みの文字が無い）か、checkedAt から2日以上（③。毎日読むので）。
+// 次に読み取れたら ok に戻り、お知らせは自動で消える。
+var NOURIN_KYUEN_BUILD = 'nourin-kyuen-20261222b';   // 本番反映の確認用マーカー
+var NOURIN_KEY = '__農林公園の休み__';
+var NOURIN_STALE_DAYS = 2;
+var NOURIN_AHEAD_DAYS = 14;   // 欄に出すのは向こう2週間
+// テスト用：?today=YYYY-MM-DD で休みの判定の「今日」だけを変える（保存・他の判定には使わない）
+var nourinToday = (function(){
+  var m = /[?&]today=(\d{4}-\d{2}-\d{2})/.exec(location.search);
+  if(!m) return today;
+  var p = m[1].split('-');
+  return new Date(+p[0], +p[1]-1, +p[2], today.getHours(), today.getMinutes());
+})();
+function _ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _nourinParse(entry){
+  var raw = entry && entry.comment, o = null;
+  if(!raw) return null;
+  try { o = JSON.parse(String(raw)); } catch(e){}
+  if(!o || typeof o !== 'object') return null;
+  return { dates: Array.isArray(o.dates) ? o.dates.filter(function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s); }).sort() : [],
+           checkedAt: String(o.checkedAt || ''), status: (o.ok === false ? 'fail' : String(o.status || 'ok')) };
+}
+function _nourinIsToday(){
+  var k = state.nourin;
+  return !!(k && k.dates.indexOf(_ymd(nourinToday)) >= 0);
+}
+function _nourinStale(){
+  var k = state.nourin;
+  if(!k) return true;   // 行が無い＝一度も更新できていない
+  if(k.status === 'fail' || !k.checkedAt) return true;
+  // 日付で数える（12/22 に更新 → 12/24 で2日）。時刻で数えると朝と夕方で出たり出なかったりする。
+  // ?today は休みの判定だけに使い、ここは本当の今日で数える
+  var p = k.checkedAt.slice(0,10).split('-'), t = new Date(+p[0], +p[1]-1, +p[2]);
+  var t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return isNaN(t) || Math.round((t0 - t)/86400000) >= NOURIN_STALE_DAYS;
+}
+function _md(s){ var p = s.split('-'); return (+p[1])+'/'+(+p[2]); }
+function _mdw(s){ var p = s.split('-'); return _md(s)+'（'+DAYS[new Date(+p[0], +p[1]-1, +p[2]).getDay()]+'）'; }
+// 「12/29（火）〜1/3（土）・1/12（火）」：連続した日はまとめる
+function _nourinRangeText(ds){
+  var out = [], i = 0;
+  while(i < ds.length){
+    var j = i;
+    while(j+1 < ds.length){
+      var a = ds[j].split('-'), nx = new Date(+a[0], +a[1]-1, +a[2]+1);
+      if(_ymd(nx) !== ds[j+1]) break;
+      j++;
+    }
+    out.push(j > i ? _mdw(ds[i])+'〜'+_mdw(ds[j]) : _mdw(ds[i]));
+    i = j+1;
+  }
+  return out.join('・');
+}
+// 一番上の帯（休みの当日だけ。閲覧・編集の両方・どの経路でも）
+function _nourinBandHtml(){
+  if(!_nourinIsToday()) return '';
+  return '<div class="nk-band" id="nkBand">本日（'+eH(_mdw(_ymd(nourinToday)))+'）は農林公園は休みです</div>';
+}
+// 農林公園の欄の中（見出しの下）
+function _nourinCardHtml(){
+  var k = state.nourin, h = '';
+  var stale = _nourinStale();
+  if(stale){
+    var c = k && k.checkedAt ? _md(k.checkedAt.slice(0,10)) : 'なし';
+    h += '<div class="nk-stale">⚠ 休みの情報が更新できていません（最後に更新：'+eH(c)+'）</div>';
+  }
+  if(_nourinIsToday()) h += '<div class="nk-today">本日休み</div>';
+  if(k){
+    var t0 = _ymd(nourinToday), e = new Date(nourinToday.getFullYear(), nourinToday.getMonth(), nourinToday.getDate()+NOURIN_AHEAD_DAYS), t1 = _ymd(e);
+    var ds = k.dates.filter(function(s){ return s >= t0 && s <= t1; });
+    if(ds.length){
+      // 更新できていないときは、最後に取れた分だと分かるようにする
+      var asOf = stale && k.checkedAt ? '<span>（'+eH(_md(k.checkedAt.slice(0,10)))+' 時点の情報）</span>' : '';
+      h += '<div class="nk-line'+(stale?' old':'')+'">休み：'+eH(_nourinRangeText(ds))+asOf+'</div>';
+    }
+  }
+  return h;
+}
+
 function updateStoreSubtotal(storeName){
   var el = document.getElementById('st_'+esc(storeName));
   if(el) el.textContent = '合計 '+storeSubtotal(storeName)+'個';
@@ -606,9 +1261,16 @@ function switchRoute(i){
       return;
     }
   }
-  state.route=i;
+  state.route=i; _rememberRoute(i);
   for(var j=0;j<ROUTES.length;j++){ var t=document.getElementById('tab'+j); if(t) t.classList.toggle('active',j===i); }
   renderRoute();
+}
+// 【2026-10-29】「日報入力へ」は、いま見ている経路の店舗一覧を開く（?route=経路ID）
+function goNippoInput(a){
+  var r = (typeof ROUTES!=='undefined' && ROUTES[state.route]) ? ROUTES[state.route].id : '';
+  _rememberRoute(state.route);
+  a.href = 'index.html' + (r ? '?route=' + encodeURIComponent(r) : '');
+  return true;
 }
 // 経路タブを ROUTES から描画（本数・ラベルとも ROUTE_VERSION に追随する）
 function renderRouteTabs(){
@@ -621,67 +1283,102 @@ function renderRouteTabs(){
   el.innerHTML=h;
 }
 function toggleMode(){
+  // 【2026-10-04】最新が確定するまで編集を始めさせない（古い数字を土台に保存して先祖返りさせないため）
+  if(state.mode==='view' && state.view!=='fresh'){
+    showToast('最新の取得が済むまで編集できません');
+    return;
+  }
   if(state.mode==='edit' && state.dirty){
     if(!confirm('未保存の変更があります。閲覧モードに戻すと変更は破棄されます（保存しても戻せます）。続けますか？')){
       return;
     }
     state.data = JSON.parse(JSON.stringify(state.origData||{}));
-    state.dirty = false;
+    _setDirty(false);   // 変更を捨てた
   }
   var toEdit = (state.mode==='view');
   state.mode = (toEdit?'edit':'view');
-  var b=document.getElementById('modeBtn');
-  if(state.mode==='edit'){ b.textContent='👁 閲覧モードへ'; b.classList.add('edit'); }
-  else                  { b.textContent='✏️ 編集モード';   b.classList.remove('edit'); }
-  // 【2026-08-12 変更】従来は編集モード遷移時にだけ残在庫/販売数を用意していたが、
-  // 閲覧モードでも臨時品目の残在庫・販売数を出す要件になったため両モードで用意する。
-  // 取得はスナップショット優先（GCS・GAS実行スロットを消費しない）で、
-  // スナップショットが使えないときだけ GAS へフォールバックする。
-  var needFetch = _prepareZaiko();
+  _updateModeBtn();
+  // 【2026-08-14 変更】閲覧モードでは残在庫/販売数を一切表示しなくなったので、
+  // 取得も編集モードに入るときだけに戻す（GCS/GAS への無駄な往復をしない）。
+  var needFetch = (state.mode === 'edit') ? _prepareZaiko() : false;
+  _updateUnsavedBar();
   renderRoute();
   if(needFetch) _fetchZaiko(0);
 }
-
-// 編集モードに入るときの残在庫/販売数の準備。
-//  - 初回はキャッシュがあれば描画前に載せて0秒表示にし、裏で最新を取得（層2 SWR）。
-//  - キャッシュが無いときだけ「読み込み中」状態にする（層1。「-」で黙って待たせない）。
-//  - 取得失敗後に編集モードへ入り直したら再試行する（従来の !zaikoLoaded 条件と同等）。
-// 戻り値: 取得を走らせるべきなら true（呼び出し側が renderRoute 後に実行する）。
-function _prepareZaiko(){
-  if(state.zaikoLoading) return false;                                          // 取得中は二重に走らせない
-  if(state.zaikoFetched && state.zaikoLoaded && !state.zaikoError) return false; // 取得済み
-  if(!state.zaikoFetched){
-    state.zaikoFetched = true;
-    var zc = _readZaikoCache();
-    if(zc){
-      state.zaiko = zc.items;
-      state.zaikoExtras = zc.extras || {};
-      state.zaikoDataDate = zc.dataDate;   // ★参照日はキャッシュ保存時のものを必ず使う
-      state.zaikoLoaded = true;
-      state.zaikoFromCache = true;
-    }
-  }
-  state.zaikoLoading = !state.zaikoLoaded;  // 出せる値が無いときだけ「読み込み中」
-  state.zaikoError = false;
-  return true;
+// 編集モードのボタン。最新が確定していない間（取得中・失敗）は押せない。
+function _updateModeBtn(){
+  var b=document.getElementById('modeBtn');
+  if(!b) return;
+  if(state.mode==='edit'){ b.textContent='👁 閲覧モードへ'; b.classList.add('edit'); }
+  else                  { b.textContent='✏️ 編集モード';   b.classList.remove('edit'); }
+  b.disabled = (state.mode==='view' && state.view!=='fresh');
 }
 
-// 残在庫/販売数の状態ラベル（ヤオコー見出し横の控えめ表示）。
-// 参照日は必ず state.zaikoDataDate（＝その値が実際にいつのものか）から作る。
-// キャッシュ表示中もキャッシュに保存された参照日を出すので、前日の値なのに
-// 当日日付を表示する誤表示は起こらない。
-function zaikoStatusLabel(){
-  if(!state.zaikoLoaded){
-    if(state.zaikoError) return { cls:'err', text:'残・売 取得失敗（再読込で再試行）' };
-    if(state.zaikoLoading) return { cls:'loading', text:'残・売 読み込み中…' };
-    return null;
+// GAS再検証を間引く最小間隔。編集モードを何度も往復しても GAS を連打しない。
+var ZAIKO_REVALIDATE_MIN_MS = 30000;
+// 【2026-10-04】これより前に受け取った残在庫/販売数は「最新」と扱わない（数字を消して取り直す）。
+// 復帰時の納品指示の取り直し（RESUME_STALE_MS）と同じ60秒。
+var ZAIKO_STALE_MS = 60000;
+
+// 編集モードに入るときの残在庫/販売数の準備。
+// 【2026-08-16】編集モードに入るたびに GAS getYaokoZaiko で再検証する（スナップショットは
+//   4:30 とエスマルシェ変化検知時にしか再生成されず、日報の訂正が翌朝まで出ないため）。
+//   ただし直近 ZAIKO_REVALIDATE_MIN_MS 以内に再検証が成功していれば省く。
+// 【2026-10-04】端末に残した値（旧 zaiko_cache_v1）を先に描くのをやめた。最新（GAS）が届くまでは
+//   「残・売 最新を取得中…」で数字を出さない。前回の取得から ZAIKO_STALE_MS 以上たっていれば
+//   表示中の数字も消して取り直す。
+// 戻り値: 取得を走らせるべきなら true（呼び出し側が renderRoute 後に実行する）。
+function _prepareZaiko(){
+  if(state.zaikoView === 'loading' || state.zaikoRevalidating) return false;   // 取得中は二重に走らせない
+  var age = Date.now() - state.zaikoGasAt;
+  if(state.zaikoView === 'fresh' && age < ZAIKO_REVALIDATE_MIN_MS) return false;   // 直近30秒以内に取得済み
+  if(state.zaikoView === 'fresh' && age < ZAIKO_STALE_MS){
+    state.zaikoRevalidating = true;   // 60秒以内：表示はそのまま、裏で確かめる
+    return true;
   }
+  _zaikoBeginLoad();
+  return true;
+}
+// 残在庫/販売数を消して「取得中」にする（出どころもいったん空にする＝前の回の値をマージに持ち込まない）
+function _zaikoBeginLoad(){
+  state.zaikoView = 'loading';
+  state.zaiko = {}; state.zaikoExtras = {}; state.zaikoDataDate = ''; state.zaikoUriage = null;
+  state.zaikoSrc = { gas:null, snap:null };
+  state.zaikoLoaded = false; state.zaikoLoading = true; state.zaikoError = false;
+  state.zaikoFromGas = false; state.zaikoRevalidating = true; state.zaikoChanged = null;
+  state.zaikoFetched = true;
+}
+
+// 残在庫/販売数の状態ラベル（ヤオコー見出し横の控えめな表示）。
+// 参照日は必ず state.zaikoDataDate（＝その値が実際にいつのものか）から作る。
+// 戻り値の html は再取得ボタンを含むので、呼び出し側はそのまま埋め込む。
+function _hhmm(ms){
+  var d = new Date(ms);
+  if(isNaN(d.getTime())) return '';
+  return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+}
+function zaikoStatusLabel(){
+  var zv = state.zaikoView;
+  if(zv === 'loading') return { cls:'loading', html: eH('残・売 最新を取得中…') };
+  if(zv === 'failed'){
+    return { cls:'err', html: eH('残・売 最新を取得できませんでした（自動で再取得を続けています）')
+      + '<button onclick="retryZaiko()">再取得</button>' };
+  }
+  if(zv !== 'fresh') return null;
   var m = String(state.zaikoDataDate||'').match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if(!m) return null;
-  var d = '残・売 '+parseInt(m[2])+'/'+parseInt(m[3])+'時点';
-  if(state.zaikoError)     return { cls:'err',     text:d+'（更新失敗）' };
-  if(state.zaikoFromCache) return { cls:'loading', text:d+' · 更新中…' };
-  return { cls:'', text:d };
+  var isToday = (state.zaikoDataDate === todayStr);
+  var asof = parseInt(m[2])+'/'+parseInt(m[3])+'時点';
+  // GAS の値＝サーバの現在値そのもの。参照日が当日でない（前日フォールバック）ときは日付も必ず併記する。
+  // そうしないと前日の値を「最新」と言い切ってしまう。
+  if(state.zaikoRecheckFailed){
+    // 60秒以内に受け取った値の再確認だけが失敗した。「最新」とは言わず、受け取った時刻を出す
+    return { cls:'err', html: eH('残・売 '+(isToday ? '' : asof+'・')+_hhmm(state.zaikoGasAt)+'取得（再確認できませんでした）')
+      + '<button onclick="retryZaiko()">再取得</button>' };
+  }
+  return { cls:'live',
+           html: eH('残・売 '+(isToday ? '' : asof+'・')+'最新（'+_hhmm(state.zaikoGasAt)+'取得）'
+                    + (state.zaikoRevalidating ? ' · 確認中…' : '')) };
 }
 
 function fmtLastUpdated(ts){
@@ -721,10 +1418,14 @@ function _extraTotalRowsHtml(list, idPrefix){
 // 編集モードの店舗カード下部に付く「臨時品目」セクション。
 // 表示対象は storeExtraPrices()（当日の納品指示があるもの＋残在庫が残っているもの）。
 // 対象が無くても「＋ 追加」だけは常に出す（困りごと2＝定番外商品の追加導線）。
+// 【2026-09-29】臨時品目は消すまで残るので、消し忘れに気づけるよう見出しに「追加から◯日」を出す（表示だけ）。
+// 納品指示のある品目には「価格 ▾」（価格の変更）を出す。参照行（残在庫・販売数だけ）はそのまま数を入れられる。
 function _extraSectionHtml(nm){
   var list = storeExtraPrices(nm);
   var ex = extrasOf(nm);
+  var age = Object.keys(ex).length ? _extraAgeLabel(state.data[nm]) : '';
   var h = '<div class="ya-extra"><div class="ya-extra-hdr"><span class="ya-extra-ttl">臨時品目'
+        + (age ? '<span class="ya-extra-age">'+eH(age)+'</span>' : '')
         + (list.length ? '' : '<span class="ya-extra-note">　定番外・チラシ割引など</span>')
         + '</span>'
         + '<button class="ya-extra-add" onclick="addExtraForStore(\''+eA(nm)+'\')">＋ 追加</button></div>';
@@ -734,23 +1435,15 @@ function _extraSectionHtml(nm){
       var z = extraZanFor(nm, p);
       var v = ex[p];
       if(v===undefined || v===null) v='';
-      var zanLbl, salesLbl, zanCls, salesCls;
-      if(!state.zaikoLoaded && state.zaikoLoading){
-        zanLbl='残:･･･'; salesLbl='売:･･･'; zanCls=' loading'; salesCls=' loading';
-      } else if(!state.zaikoLoaded && state.zaikoError){
-        zanLbl='残:✕';  salesLbl='売:✕';  zanCls=' err';     salesCls=' err';
-      } else {
-        zanLbl   = z ? ('残:'+z.zan) : '残:-';
-        salesLbl = (z && z.hasSales) ? ('売:'+z.sales) : '売:-';
-        zanCls   = z ? '' : ' none';
-        salesCls = (z && z.hasSales) ? '' : ' none';
-      }
+      var zc = _zaikoCellView(nm, p, z);
+      var active = ex[p]!==undefined;
       h += '<div class="ya-cell">'
-         + (ex[p]!==undefined ? '<button class="ya-extra-del" onclick="rmExtraForStore(\''+eA(nm)+'\',\''+eA(p)+'\')" aria-label="削除">×</button>' : '')
+         + (active ? '<button class="ya-extra-del" onclick="rmExtraForStore(\''+eA(nm)+'\',\''+eA(p)+'\')" aria-label="削除">×</button>' : '')
          + '<div class="ya-rinji-badge">臨時</div>'
          + '<div class="ya-cell-p">'+eH(p)+'</div>'
-         + '<div class="ya-cell-sales'+salesCls+'">'+salesLbl+'</div>'
-         + '<div class="ya-cell-zan'+zanCls+'">'+zanLbl+'</div>'
+         + (active ? '<button class="ya-extra-price" onclick="changeExtraPrice(\''+eA(nm)+'\',\''+eA(p)+'\')">価格 ▾</button>' : '')
+         + '<div class="ya-cell-sales'+zc.salesCls+'">'+zc.salesLbl+'</div>'
+         + '<div class="ya-cell-zan'+zc.zanCls+'">'+zc.zanLbl+'</div>'
          + '<input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="'+eA(v)+'" oninput="updExtraPrice(\''+eA(nm)+'\',\''+eA(p)+'\',this.value)">'
          + '</div>';
     });
@@ -761,67 +1454,101 @@ function _extraSectionHtml(nm){
 
 // 閲覧モード（配達員が見る画面）の臨時品目。統合表の下に1ブロックとして出す。
 // 統合表そのもの・経路合計・全ルート総合計の計算には一切関与しない。
-// 【2026-08-12 修正】表示対象を編集モードと同じ storeExtraPrices() に統一した。
-//   ＝ 有効期間内の納品指示があるもの ＋ 残在庫が残っている/販売数があるもの。
-//   納品指示数に加えて残在庫・販売数も出すので、配達員が閲覧モードのまま
-//   「昨日どれだけ売れて何個残っているか」を見て納品数を判断できる。
+// 【2026-08-14 修正】閲覧モードは「今日その店に何個入れるか」だけを見る画面なので、
+//   納品指示数のみを表示する。残在庫・販売数（および参照日ラベル）は出さない。
+//   ＝ 表示対象も storeExtraPrices() ではなく extrasOf()（有効な納品指示）に戻す。
+//   在庫を見ながら数を決めるのは編集モードの仕事で、そちらは従来どおり残・売を出す。
 function _extraViewHtml(yaIds){
-  var rows = [];
+  // 【2026-11-07】店舗＋値段のカードを詰めて並べると値段が混ざって読みにくい（杉さん指摘）。
+  //   定番の表と同じ形の表にする：行＝店舗（定番の表と同じ順）、列＝この経路で数が入っている臨時の値段（安い順）、最後に合計行。
+  var nmOf = {}, prices = {}, any = false;
   yaIds.forEach(function(id){
-    var nm = STORE_DEFS[id].name;
-    var ps = storeExtraPrices(nm);
-    if(!ps.length) return;
-    rows.push({ nm: nm, ps: ps, ex: extrasOf(nm) });
-  });
-  if(!rows.length) return '';
-  var zs = zaikoStatusLabel();
-  var h = '<div class="ya-extra-view"><span class="ya-extra-view-ttl">➕ 臨時品目'
-        + (zs ? '<span class="zaiko-asof'+(zs.cls?' '+zs.cls:'')+'">'+eH(zs.text)+'</span>' : '')
-        + '</span>';
-  rows.forEach(function(r){
-    r.ps.forEach(function(p){
-      var z = extraZanFor(r.nm, p);
-      var qty = r.ex[p];
-      var body = eH(r.nm.replace('ヤオコー','').replace('店','')) + ' ' + eH(p);
-      // 納品指示数は「→N個」と単位付きで出す（価格と数字が続くと桁を読み違えるため）
-      if(qty !== undefined && String(qty).trim() !== '') body += '<b>→'+eH(qty)+'個</b>';
-      if(z){
-        body += '<i>残:'+(z.zan||0)+' / 売:'+(z.hasSales ? z.sales : '-')+'</i>';
-      }
-      h += '<span class="ya-extra-view-chip">'+body+'</span>';
+    var nm = STORE_DEFS[id].name, ex = extrasOf(nm), m = {};
+    Object.keys(ex).forEach(function(p){
+      var v = ex[p];
+      if(v === undefined || v === null || String(v).trim() === '') return;
+      m[p] = v; prices[p] = 1; any = true;
     });
+    nmOf[id] = { nm: nm, ex: m };
   });
-  return h + '</div>';
+  if(!any) return '';
+  var ps = Object.keys(prices).sort(function(a,b){ return _priceNum(a)-_priceNum(b); });
+  var h = '<div class="sec-lbl xv-lbl">➕ 臨時品目 納品数</div>'
+        + '<div class="ya-tbl-wrap xv-wrap"><table class="ya-tbl"><thead><tr><th>店舗</th>';
+  ps.forEach(function(p){ h += '<th>'+eH(p)+'</th>'; });
+  h += '</tr></thead><tbody>';
+  var tot = {}; ps.forEach(function(p){ tot[p] = 0; });
+  yaIds.forEach(function(id){
+    var r = nmOf[id];
+    h += '<tr><td>'+eH(r.nm.replace('ヤオコー','').replace('店',''))+'</td>';
+    ps.forEach(function(p){
+      var raw = r.ex[p], n = parseInt(raw, 10);
+      if(raw === undefined){ h += '<td><div class="nh-val zero">–</div></td>'; return; }
+      if(!isNaN(n)) tot[p] += n;
+      h += '<td><div class="nh-val'+(n===0?' zero':'')+'">'+eH(raw)+'</div></td>';
+    });
+    h += '</tr>';
+  });
+  h += '<tr class="total-row"><td>合計</td>';
+  ps.forEach(function(p){ h += '<td><div class="nh-val">'+tot[p]+'</div></td>'; });
+  h += '</tr></tbody></table></div>';
+  return h;
+}
+
+// 残在庫/販売数のセル表示。待機(取得中)・故障(取得失敗)・値なし(-) を見た目で区別する。
+// hasSales=true の場合のみ実数、それ以外は「-」プレースホルダで縦揃えを維持。
+// 【2026-10-04】取得中・失敗の間は数字を出さない。
+function _zaikoCellView(nm, p, z){
+  var zv = state.zaikoView;
+  if(zv === 'loading' || zv === 'none') return { zanLbl:'残:･･･', salesLbl:'売:･･･', zanCls:' loading', salesCls:' loading' };
+  if(zv === 'failed') return { zanLbl:'残:✕', salesLbl:'売:✕', zanCls:' err', salesCls:' err' };
+  return { zanLbl:   z ? ('残:'+z.zan) : '残:-',
+           salesLbl: (z && z.hasSales) ? ('売:'+z.sales) : '売:-',
+           zanCls:   (z ? '' : ' none') + zaikoCellUpd(nm, p),
+           salesCls: ((z && z.hasSales) ? '' : ' none') + zaikoCellUpd(nm, p) };
 }
 
 function _renderRouteUnsafe(){
-  if(!state.loaded){
-    // shared-stores.js が未ロード（STORE_DEFS なし）の場合は固有エラーにフォールバック
-    if(typeof STORE_DEFS==='undefined' || typeof ROUTES==='undefined'){
-      throw new Error('店舗定義(shared-stores.js)が読み込めません');
-    }
-    document.getElementById('app').innerHTML =
-      '<div id="loading"><div class="spinner"></div><br>読み込み中...'
-      +'<div class="loading-retry" id="loadingRetry" style="display:none">'
-      +'時間がかかっています。<button onclick="forceReload()">再試行</button></div>'
-      +'</div>';
-    // 5秒以上ロードが続いたら再試行ボタンを表示
-    if(window._loadingTimer) clearTimeout(window._loadingTimer);
-    window._loadingTimer = setTimeout(function(){
-      var el = document.getElementById('loadingRetry');
-      if(el && !state.loaded) el.style.display='block';
-    },5000);
-    return;
-  }
+  // shared-stores.js が未ロード（STORE_DEFS なし）の場合は固有エラーにフォールバック
   if(typeof STORE_DEFS==='undefined' || typeof ROUTES==='undefined'){
     throw new Error('店舗定義(shared-stores.js)が読み込めません');
   }
+  _updateModeBtn();
+  // 【2026-10-04】最新（GAS）が届くまでは数字を出さない。
+  if(state.view === 'loading'){
+    document.getElementById('app').innerHTML =
+      '<div id="loading"><div class="spinner"></div><br>最新を取得中…'
+      +'<div class="loading-retry" id="loadingRetry" style="display:none">'
+      +'時間がかかっています。<button onclick="forceReload()">再試行</button></div>'
+      +'</div>';
+    // 5秒以上取得が続いたら再試行ボタンを表示
+    if(window._loadingTimer) clearTimeout(window._loadingTimer);
+    window._loadingTimer = setTimeout(function(){
+      var el = document.getElementById('loadingRetry');
+      if(el && state.view === 'loading') el.style.display='block';
+    },5000);
+    return;
+  }
+  if(state.view === 'failed'){
+    // 【2026-10-04 追補】前回の数字を見る手段は設けない。再取得だけ
+    document.getElementById('app').innerHTML =
+      '<div class="err-box">⚠️ 最新を取得できませんでした<br>'
+      +'<span style="font-size:12px;color:#888">'+(state.retrying ? '再取得しています…' : '自動で再取得を続けています')+'</span>'
+      +'<div class="fail-btns"><button class="retry-btn" onclick="retryLatest()"'+(state.retrying?' disabled':'')+'>🔄 再取得</button>'
+      +'</div></div>';
+    return;
+  }
   var ro = state.mode==='view' ? 'readonly' : '';
   var html = '';
+  // 農林公園の休みの当日は、閲覧・編集とも一番上に赤い帯（スクロールしても見える）
+  html += _nourinBandHtml();
+  // 全経路共通の連絡事項（閲覧モードの最上段。空なら出さない）
+  if(state.mode==='view') html += _memoViewHtml();
 
   // 最終更新表示（目立たせる）
   // 【日付キー廃止】常に「最終更新：◯月◯日 ◯時」を表示。データが本当に一度も
   // 入力されていない場合のみ「未入力」。日付が変わってもデータは残る。
+  // 【2026-10-04】ここに出るのは、表示している最新の数字の最終更新だけ。
   if(state.lastUpdated){
     html += '<div class="last-upd">🕐 <span>最終更新 '+eH(fmtLastUpdated(state.lastUpdated))+'</span></div>';
   } else {
@@ -830,6 +1557,9 @@ function _renderRouteUnsafe(){
 
   // 編集モード：最上段に「全ルート総合計」＋直下に「この経路合計」（入力ミス検算用・案B上下2段）
   if(state.mode==='edit'){
+    // 今日の売上（エスマルシェの販売数×単価）を最上段に。
+    html += _uriageHtml();
+    html += _memoEditHtml();
     html += '<div class="all-total"><div class="all-total-ttl">📦 全ルート ヤオコー納品数 総合計</div><div class="all-total-grid">';
     YAOKO_PRICES.forEach(function(p){
       var v = priceTotalAllRoutes(p);
@@ -882,32 +1612,18 @@ function _renderRouteUnsafe(){
     } else {
       // 編集モード：店舗ごとカード入力（既存）
       var zs = zaikoStatusLabel();
-      html += '<div class="sec-lbl">🏪 ヤオコー'+(zs?'<span class="zaiko-asof'+(zs.cls?' '+zs.cls:'')+'">'+eH(zs.text)+'</span>':'')+'</div>';
+      html += '<div class="sec-lbl">🏪 ヤオコー'+(zs?'<span class="zaiko-asof'+(zs.cls?' '+zs.cls:'')+'">'+zs.html+'</span>':'')+'</div>';
       ya.forEach(function(id){
         var d = STORE_DEFS[id], nm=d.name;
         var sub = storeSubtotal(nm);
         html += '<div class="ya-card"><div class="ya-hdr"><span class="ya-icon">'+d.icon+'</span><span class="ya-name">'+eH(nm)+'</span><span class="ya-stotal" id="st_'+esc(nm)+'">合計 '+sub+'個</span></div><div class="ya-body">';
         YAOKO_PRICES.forEach(function(p){
           var v = (state.data[nm] && state.data[nm].prices && state.data[nm].prices[p]) || '';
-          var z = zanFor(nm, p);
-          // 販売数（編集モードのみ表示。閲覧モードには到達しない分岐だが将来のため防御）
-          // 待機(取得中)・故障(取得失敗)・値なし(-) を見た目で区別する。
-          // hasSales=trueの場合のみ実数、それ以外は「-」プレースホルダで縦揃えを維持
-          var zanLbl, salesLbl, zanCls, salesCls;
-          if(!state.zaikoLoaded && state.zaikoLoading){
-            zanLbl='残:･･･'; salesLbl='売:･･･'; zanCls=' loading'; salesCls=' loading';
-          } else if(!state.zaikoLoaded && state.zaikoError){
-            zanLbl='残:✕';  salesLbl='売:✕';  zanCls=' err';     salesCls=' err';
-          } else {
-            zanLbl   = z ? ('残:'+z.zan) : '残:-';
-            salesLbl = (z && z.hasSales) ? ('売:'+z.sales) : '売:-';
-            zanCls   = z ? '' : ' none';
-            salesCls = (z && z.hasSales) ? '' : ' none';
-          }
+          var zc = _zaikoCellView(nm, p, zanFor(nm, p));
           html += '<div class="ya-cell">'
                 + '<div class="ya-cell-p">'+eH(p)+'</div>'
-                + '<div class="ya-cell-sales'+salesCls+'">'+salesLbl+'</div>'
-                + '<div class="ya-cell-zan'+zanCls+'">'+zanLbl+'</div>'
+                + '<div class="ya-cell-sales'+zc.salesCls+'">'+zc.salesLbl+'</div>'
+                + '<div class="ya-cell-zan'+zc.zanCls+'">'+zc.zanLbl+'</div>'
                 + '<input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="'+eA(v)+'" '+ro+' oninput="updPrice(\''+eA(nm)+'\',\''+eA(p)+'\',this.value)">'
                 + '</div>';
         });
@@ -925,7 +1641,9 @@ function _renderRouteUnsafe(){
     ot.forEach(function(id){
       var d = STORE_DEFS[id], nm=d.name;
       var v = (state.data[nm] && state.data[nm].comment) || '';
-      html += '<div class="cm-card"><div class="cm-hdr"><span class="cm-icon">'+d.icon+'</span><span class="cm-name">'+eH(nm)+'</span></div><div class="cm-body">';
+      var nk = (id === 'nourin');
+      html += '<div class="cm-card'+(nk && _nourinIsToday()?' nk-off':'')+'"><div class="cm-hdr"><span class="cm-icon">'+d.icon+'</span><span class="cm-name">'+eH(nm)+'</span></div>'
+            + (nk ? _nourinCardHtml() : '') + '<div class="cm-body">';
       if(state.mode==='view' && !v){
         html += '<div class="cm-empty">（コメント未入力）</div>';
       } else {
@@ -975,6 +1693,8 @@ function _renderRouteUnsafe(){
 //   4) 全体締切 SAVE_DEADLINE を持ち、超えたら即バナーへ倒す（待たせ続けない）
 //   5) 送信前に必ず localStorage へ退避。以降どこで失敗しても入力は消えない
 //   6) バナーへ倒した後もバックグラウンドで再確認し、実は保存されていたら自動解消
+// 配信確認用マーカー（本番URLの実応答に含まれるかで反映を判定する）
+var SAVE_OPTIMISTIC_BUILD = 'save-optimistic-20260921';
 var SAVE_MAX_ATTEMPTS = 3;    // 合計試行回数
 var SAVE_RETRY_WAIT   = 600;  // リトライ間隔(ms)
 var SAVE_TIMEOUT      = 10000;// save 専用タイムアウト(ms)。実測 p90≈9秒
@@ -982,7 +1702,7 @@ var SAVE_LATE_GRACE   = 25000;// 見切った後に遅延到着を拾う猶予(m
 var VERIFY_WAIT       = 700;  // 失敗検知からサーバ確認までの待ち(ms)
 var VERIFY_TIMEOUT    = 8000; // 保存確認(getHaitatsu)のタイムアウト(ms)
 var SAVE_DEADLINE     = 20000;// 新しい試行を始めてよい上限(ms)。超えたらバナーへ
-var SAVE_RECHECK_MS   = [6000, 15000];  // バナー後の自動再確認タイミング(ms)
+var SAVE_RECHECK_MS   = [15000];  // 見切った後、裏での照合・送り直しを始めるまで(ms)。以後3分ごと（BG_EVERY）
 var LS_HAITATSU_PENDING = lsKey('haitatsu_pending_v1');
 
 // 保存セッション。1回の「保存」操作に属する試行・確認・遅延到着をまとめ、
@@ -1005,14 +1725,37 @@ function _sessEnd(sess){
 }
 function _elapsed(sess){ return Date.now() - sess.t0; }
 
+// 【楽観的UI / 件C 2026-09-21】
+// 旧: showLoading の全画面オーバーレイで待たせていた。実測 p50 4秒・p90 9秒、
+//     最悪 10+0.7+8+0.6+10+0.7+8 ≒ 38秒ブロックしてから alert。
+//     遅さの主因は Google の転送層（シートに触らない getConfig でも p50 2.15秒）なので、
+//     サーバ処理を速くしても消せない。待ち方を変えるしかない。
+// 新: 画面は即座に解放し、送信と確認は裏で行う。安全網は従来どおり:
+//     層1 送信前に payload を退避（haitatsu_pending_v1）
+//     層2 下書き（haitatsu_draft_v1）は確認が取れるまで消さない
+//     層3 失敗が確定したら固定バーを「保存できませんでした」＋再送に変える
+//     層4 次回起動時にサーバと照合してから下書きバナーを出す（_verifyLocalStateThenBanner）
+// 【2026-10-06 杉さん要望：再送・復元の表示をやめる】
+//   ・下書き（層2）は廃止。保存ボタンを押していない入力は、アプリを消したら破棄する
+//   ・押した分の退避（層1）は残す。届いたか確かめられなければ、固定バーの「再送する」・赤い帯は出さず、
+//     裏で照合して送り直す（_bg*）。何度送っても届かないときだけ目立たない一行（unsent-notice.js）
+//   ・サーバが受け付けなかった（success:false）ときは、その場で知らせて「未保存」に戻す（再送しても変わらないため）
 function doSave(){
-  var payload = JSON.parse(JSON.stringify(state.data || {}));
+  // 臨時品目には必ず extrasUntil を付けて送る（GAS はこれで「until を知っている画面」と判断する）
+  var payload = _normExtras(JSON.parse(JSON.stringify(state.data || {})));
   // 【最優先】送信を始める前に端末へ退避する。この時点以降、通信・タブ閉じ・
-  // 端末再起動のいずれが起きても入力内容は失われない。
-  _writePending(payload);
+  // 端末再起動のいずれが起きても、押した内容は裏で送り直される。
   _sessEnd(_saveSess);
   var sess = _newSaveSession(payload);
+  _writePending(payload, sess.id);
   _saveSess = sess;
+  // 応答を待たずに画面を解放する。
+  state.saveState = 'saving';
+  state.dirty = false;
+  state.origData = JSON.parse(JSON.stringify(payload));
+  _updateUnsavedBar();
+  renderRoute();
+  showToast('保存中…（このまま操作できます）');
   _doSaveAttempt(0, payload, sess);
 }
 
@@ -1048,12 +1791,15 @@ function _extrasNorm(entry){
   });
   return out;
 }
+// 【2026-09-29】終了日（extrasUntil）も突き合わせる（この画面は常に '' を送るので、
+// シートに残っていた終了日が消すまでに戻ったことも確認できる）。
 function _extrasMatch(exp, got){
   var a = _extrasNorm(exp), b = _extrasNorm(got);
   var ka = Object.keys(a), kb = Object.keys(b);
   if(ka.length !== kb.length) return false;
   for(var i=0;i<ka.length;i++){
     if(a[ka[i]] !== b[ka[i]]) return false;
+    if(_extraUntil(exp, ka[i]) !== _extraUntil(got, ka[i])) return false;
   }
   return true;
 }
@@ -1067,40 +1813,51 @@ function _nowStamp(){
 function _saveSucceeded(payload, toastMsg){
   hideLoading();
   _clearPending();
-  state.dirty = false;
+  state.saveState = '';
+  // 保存中に人がまた入力していたら、未保存のまま残す（新しい入力を守る）。
+  if(state.dirty){ _updateUnsavedBar(); }
+  else           { _setDirty(false); }   // 固定バーを消す
   state.origData = JSON.parse(JSON.stringify(payload));
   state.lastUpdated = _nowStamp();
-  // localStorageキャッシュ更新（保存本人は即時反映を体感できる。他閲覧者はスナップショット更新間隔待ち）
-  _writeCache({ items: payload, lastUpdated: state.lastUpdated });
-  // 旧キーも互換で更新（既存フォールバックのため）
-  try { localStorage.setItem(LS_HAITATSU_LATEST, JSON.stringify(payload)); } catch(e){}
-  state.dataStale = false;
+  state.freshAt = Date.now();   // サーバが保存を受け付けた＝この内容が最新
   renderRoute();
   showToast(toastMsg);
+  // 「保存してから移動」で離脱待ちだった場合はここで移動する（保存成功時のみ）
+  if(_pendingLeaveHref){
+    var h = _pendingLeaveHref; _pendingLeaveHref = null; _leaving = true;
+    setTimeout(function(){ window.location.href = h; }, 700);
+  }
 }
 
 function _doSaveAttempt(attempt, payload, sess){
   if(!_sessAlive(sess)) return;
-  // リトライ中もローディングを継続表示（試行回数を明示し、途切れさせない）
-  showLoading(attempt>0 ? ('保存中...（再送 '+attempt+'/'+(SAVE_MAX_ATTEMPTS-1)+'）') : '保存中...');
+  // 【件C】画面は覆わない。進行は固定バーの「保存中…」だけで示す。
+  state.saveState = 'saving';
+  _updateUnsavedBar();
   var dataStr = encodeURIComponent(JSON.stringify(payload));
   // 日付キー廃止：saveHaitatsu は常に最新1セットを店舗名キーで upsert
   // _cb: キャッシュバスター。Google 側リダイレクト状態のリフレッシュを促し 404 を軽減
   var url = API_URL+'?action=saveHaitatsu&data='+dataStr+'&_cb='+Date.now()+'_'+attempt;
+  // 保存と送信の記録用。reqId は1回の「保存」操作ごと（再送は同じ値）。GAS は記録するだけで保存の処理には使わない
+  try{ url += '&reqId='+encodeURIComponent(sess.id) + _auditQuery({ via:'jsonp', n:attempt+1 }); }catch(e){}
   jsonp(url, 'cb_save', function(res){
     if(!_sessAlive(sess)) return;
     if(res && res.success){
-      _saveSucceeded2(sess, payload, attempt>0 ? ('✅ 保存しました（再送'+attempt+'回で成功）') : '✅ 保存しました（'+res.saved+'件）');
+      _saveSucceeded2(sess, payload, '✅ 保存しました（'+res.saved+'件）');
     } else if(res && res.retryable){
       // GAS 側が ScriptLock を取れなかった（他の処理と競合）。
       // 書き込みは行われていないので確認を挟まず、短い間隔ですぐ再送する。
       _retryOrGiveUp(attempt, payload, 'サーバ混雑', sess);
     } else {
       // GAS が応答した success:false はデータ起因（invalid data 等）で、
-      // 同じ data を再送しても結果は変わらないため即エラー表示（無駄な再送を避ける）。
+      // 同じ data を再送しても結果は変わらない。行は書かれていないので、その場で知らせて未保存に戻す
+      // （画面の値はそのまま。もう一度「保存する」を押せる。2026-10-06 から再送ボタンは出さない）。
       _sessEnd(sess);
       hideLoading();
-      alert('保存に失敗しました\n'+((res&&res.error)||'')+'\nもう一度お試しください。');
+      _clearPending();
+      state.saveState = '';
+      _setDirty(true);
+      showToast('⚠ 保存に失敗しました'+((res&&res.error)?('：'+res.error):''));
     }
   }, function(){
     // タイムアウト or 通信失敗。JSONP はキャンセルできないのでサーバ側では
@@ -1123,21 +1880,26 @@ function _doSaveAttempt(attempt, payload, sess){
 // 失敗検知後：サーバに実際に保存されたかを確認し、
 //   保存済み → 成功扱い（誤った失敗表示と無駄な再送を止める）
 //   未保存   → 残り試行があれば再送、無ければ入力を退避して案内
+// 【件C】outcome を持ち回る。'notsaved'＝サーバの値と一致しないと確定、
+// 'unknown'＝確認そのものができなかった。最終的な文言を分けるために必要で、
+// 通信失敗を「保存できませんでした」と断定しないための要。
 function _verifyThenRetry(attempt, payload, reason, sess){
   if(!_sessAlive(sess)) return;
-  showLoading('保存を確認中...');
+  state.saveState = 'saving';
+  _updateUnsavedBar();
   _sessTimer(sess, function(){
-    jsonp(API_URL+'?action=getHaitatsu&_cb='+Date.now(), 'cb_verify', function(res){
+    apiJsonp(API_URL+'?action=getHaitatsu&_cb='+Date.now(), 'cb_verify', function(res){
+      _applyIrai(res);
       if(!_sessAlive(sess)) return;
       if(res && res.success && _payloadMatches(res.items, payload)){
         _saveSucceeded2(sess, payload, '✅ 保存されていました（サーバで確認）');
         return;
       }
-      _retryOrGiveUp(attempt, payload, reason, sess);
+      _retryOrGiveUp(attempt, payload, reason, sess, (res && res.success) ? 'notsaved' : 'unknown');
     }, function(){
       // 確認自体も失敗 → 保存できたか不明。再送で確定させる
       if(!_sessAlive(sess)) return;
-      _retryOrGiveUp(attempt, payload, reason, sess);
+      _retryOrGiveUp(attempt, payload, reason, sess, 'unknown');
     }, VERIFY_TIMEOUT, {
       lateGraceMs: SAVE_LATE_GRACE,
       onLate: function(res){
@@ -1150,375 +1912,670 @@ function _verifyThenRetry(attempt, payload, reason, sess){
   }, VERIFY_WAIT);
 }
 
-function _retryOrGiveUp(attempt, payload, reason, sess){
+function _retryOrGiveUp(attempt, payload, reason, sess, outcome){
   if(!_sessAlive(sess)) return;
   // 全体締切を超えていたら、残り試行があっても待たせない。
   // 入力は退避済みで、この後もバックグラウンド再確認と再送導線が効く。
   if(attempt < SAVE_MAX_ATTEMPTS-1 && _elapsed(sess) < SAVE_DEADLINE){
-    showLoading('保存中...（再送 '+(attempt+1)+'/'+(SAVE_MAX_ATTEMPTS-1)+'）');
+    state.saveState = 'saving';
+    _updateUnsavedBar();
     _sessTimer(sess, function(){ _doSaveAttempt(attempt+1, payload, sess); }, SAVE_RETRY_WAIT);
   } else {
-    _giveUpToBanner(payload, reason, sess);
+    _giveUpToBackground(sess);
   }
 }
 
-// 見切り。入力は退避済みなので失われない。以降はバックグラウンドで
-// 「実は保存されていた」を拾いにいき、拾えたらバナーを自動で消す。
-function _giveUpToBanner(payload, reason, sess){
+// 見切り。押した内容は退避済み。【2026-10-06】固定バーの「再送する」・帯・トーストは出さず、
+// 画面は保存できたときと同じ見た目に戻して、照合と送り直しは裏（_bg*）に任せる。
+function _giveUpToBackground(sess){
   _sessEnd(sess);
   hideLoading();
-  _writePending(payload);
-  _updatePendingBanner();
-  _scheduleRecheck(payload);
-  alert('保存の確認が取れませんでした（'+reason+'）。\n'
-    +'入力内容は端末に保存してあります。サーバ側で保存が成立していれば\n'
-    +'まもなく自動で解消されます。解消されない場合は画面上部の\n'
-    +'「未送信の入力があります」から再送してください。');
-}
-
-// バナーへ倒した後の自動再確認。GAS の応答が数十秒遅れて成立するケースを
-// ユーザーの操作なしで回収する（配達員・担当者を待たせない）。
-var _recheckTimers = [];
-function _scheduleRecheck(payload, delaysMs){
-  _recheckTimers.forEach(function(h){ clearTimeout(h); });
-  _recheckTimers = (delaysMs || SAVE_RECHECK_MS).map(function(ms){
-    return setTimeout(function(){
-      if(!_readPending()) return;   // 既に解消済み
-      jsonp(API_URL+'?action=getHaitatsu&_cb='+Date.now(), 'cb_recheck', function(res){
-        if(!_readPending()) return;
-        if(!(res && res.success && _payloadMatches(res.items, payload))) return;
-        _clearPending();
-        try { localStorage.setItem(LS_HAITATSU_LATEST, JSON.stringify(payload)); } catch(e){}
-        // 画面状態の更新は初期ロード完了後だけ（読み込み中に横入りして
-        // 描画を壊さないようにする）。未完了ならバナー解消のみで十分。
-        if(state && state.data){
-          state.dirty = false;
-          state.origData = JSON.parse(JSON.stringify(payload));
-          state.lastUpdated = _nowStamp();
-          _writeCache({ items: payload, lastUpdated: state.lastUpdated });
-          renderRoute();
-        }
-        showToast('✅ 保存が確認できました');
-      }, function(){}, VERIFY_TIMEOUT);
-    }, ms);
-  });
+  state.saveState = '';
+  _updateUnsavedBar();
+  _bgArm(SAVE_RECHECK_MS[0]);
 }
 
 // セッション付きの成功確定。二重確定を防ぎつつ既存の成功処理へ委譲する。
 function _saveSucceeded2(sess, payload, msg){
   _sessEnd(sess);
-  _recheckTimers.forEach(function(h){ clearTimeout(h); });
-  _recheckTimers = [];
   _saveSucceeded(payload, msg);
 }
 
-// ---- 未送信入力の退避と再送導線 ----
-function _writePending(payload){
-  try {
-    localStorage.setItem(LS_HAITATSU_PENDING, JSON.stringify({ items: payload, at: _nowStamp() }));
-  } catch(e){}
+// ---- 保存ボタンを押した内容の退避 ----
+// { items: 送った内容, at: 押した時刻（'YYYY-MM-DD HH:MM:SS'）, first: 押した時刻(ms), tries: 送った回（その場の保存＝1）,
+//   req: 保存の操作ID（保存送信ログの reqId）, stop: ''／'rejected'（受け付けられなかった） }
+function _writePending(payload, req){
+  _savePendingObj({ items: payload, at: _nowStamp(), first: Date.now(), tries: 1, req: req || '', stop: '' });
+}
+function _savePendingObj(o){
+  try { localStorage.setItem(LS_HAITATSU_PENDING, JSON.stringify(o)); } catch(e){}
 }
 function _clearPending(){
   try { localStorage.removeItem(LS_HAITATSU_PENDING); } catch(e){}
-  var el = document.getElementById('pending_notice');
-  if(el && el.parentNode) el.parentNode.removeChild(el);
 }
 function _readPending(){
   try {
     var raw = localStorage.getItem(LS_HAITATSU_PENDING);
     if(!raw) return null;
     var o = JSON.parse(raw);
-    return (o && o.items) ? o : null;
-  } catch(e){ return null; }
-}
-function _updatePendingBanner(){
-  var p = _readPending();
-  var el = document.getElementById('pending_notice');
-  if(!p){ if(el && el.parentNode) el.parentNode.removeChild(el); return; }
-  if(!el){
-    el = document.createElement('div');
-    el.id = 'pending_notice';
-    el.style.cssText = 'background:#fdecea;color:#b71c1c;border:1px solid #ef9a9a;border-radius:8px;padding:8px 10px;margin:0 16px 8px;font-size:12px;text-align:center;font-weight:600';
-    var app = document.getElementById('app');
-    if(app && app.parentNode) app.parentNode.insertBefore(el, app);
-  }
-  el.innerHTML = '⚠️ 未送信の入力があります（'+eH(p.at||'')+'）'
-    +' <button onclick="resendPending()" style="margin-left:6px;background:#b71c1c;color:#fff;border:none;border-radius:6px;padding:5px 12px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer">再送する</button>'
-    +' <button onclick="discardPending()" style="margin-left:4px;background:none;border:1px solid #ef9a9a;border-radius:6px;padding:5px 10px;font-family:inherit;font-size:12px;color:#b71c1c;cursor:pointer">破棄</button>';
-}
-function resendPending(){
-  var p = _readPending();
-  if(!p){ _updatePendingBanner(); return; }
-  state.data = _purgeStaleExtras(JSON.parse(JSON.stringify(p.items)));
-  state.dirty = true;
-  renderRoute();
-  doSave();
-}
-function discardPending(){
-  if(!confirm('未送信の入力を破棄します。よろしいですか？')) return;
-  _clearPending();
-  showToast('未送信の入力を破棄しました');
-}
-
-// ============ SWR初期読み込み ============
-// 読み込み優先順位:
-//   1. localStorage（あれば即座に描画。0秒表示）
-//   2. スナップショット（GCS配信、~200ms、CORS対応）
-//      - generated_at が SNAPSHOT_MAX_AGE_MS 以内なら採用
-//   3. GAS 直接（最終手段、コールドスタート10秒スパイクの影響を受ける）
-// いずれのパスも成功時に localStorage を更新する（次回0秒表示のため）。
-var _haitatsuRetries = 0;
-function forceReload(){ location.reload(); }
-
-function _readCache(){
-  try {
-    var raw = localStorage.getItem(LS_HAITATSU_CACHE);
-    if(!raw) return null;
-    var o = JSON.parse(raw);
-    if(!o || typeof o !== 'object') return null;
+    if(!o || !o.items) return null;
+    // 2026-10-06 より前の版の退避（items と at だけ）は、at から押した時刻を補う
+    if(!o.first){ var t = new Date(String(o.at||'').replace(' ', 'T')).getTime(); o.first = isNaN(t) ? Date.now() : t; }
+    if(!o.tries) o.tries = 1;
     return o;
   } catch(e){ return null; }
 }
-function _writeCache(payload){
-  try {
-    var o = {
-      items:       payload.items || {},
-      lastUpdated: payload.lastUpdated || '',
-      cachedAt:    Date.now()
-    };
-    localStorage.setItem(LS_HAITATSU_CACHE, JSON.stringify(o));
-  } catch(e){ /* 容量超等は無視 */ }
+
+// ---- 裏での照合と送り直し（2026-10-06）----
+// 画面には何も出さない。サーバの値と一致すれば消す。一致しなければ同じ内容を送り直す。
+// ただし押した後に別の保存（ほかの端末・この端末の後の保存）があれば、上書きしないよう送り直さない
+// （saveHaitatsu は全店舗の最新1セットを上書きするため、古い内容で新しい保存を戻してしまう）。
+// 照合と送り直しは、起動直後の最新の受け取り・見切りの15秒後・以後3分ごと・前面復帰・電波復帰で行う。
+// 【2026-10-06 追補】照合（getHaitatsu）が失敗・応答なしでも「届いていない」とは数えない（次の照合を予約するだけ）。
+// 一行の回数は「照合でサーバの値と違うと確定して送り直した回数」（tries−1）。24時間の条件は、この画面で照合を終えた後だけ（_bgSeen）。
+// 押した後に別の保存があった（superseded）ものは、押した分が届いていた可能性もあり確かめようがないので、黙って消す。
+var BG_EVERY = 180000;
+var _bgTimer = null, _bgBusy = false, _bgStartup = true, _bgSeen = false;
+// unsent-notice.js を読み込めなかった端末：送り直しは続け、一行は出さない
+function _un(){
+  return window.Unsent || { RESEND:true, due:function(){ return false; }, expired:function(){ return false; },
+                            md:function(v){ return String(v||''); }, render:function(){} };
+}
+function _bgArm(ms){
+  clearTimeout(_bgTimer); _bgTimer = null;
+  var p = _readPending();
+  if(!p || p.stop) return;
+  _bgTimer = setTimeout(_bgRun, ms == null ? BG_EVERY : ms);
+}
+function _bgRun(){
+  _bgTimer = null;
+  var p = _readPending();
+  if(!p || p.stop){ _updateUnsentLine(); return; }
+  if(_bgBusy || _sessAlive(_saveSess)){ _bgArm(); return; }   // その場の保存が進行中なら任せる
+  _bgBusy = true;
+  apiJsonp(API_URL+'?action=getHaitatsu&_cb='+Date.now(), 'cb_bgchk', function(res){
+    _applyIrai(res);
+    _bgBusy = false; _bgSeen = true;
+    if(res && res.success && res.items) _bgDecide(p, res.items, res.lastUpdated || '', _bgReload);
+    else { _bgArm(); _updateUnsentLine(); }
+  }, function(){ _bgBusy = false; _bgSeen = true; _bgArm(); _updateUnsentLine(); }, VERIFY_TIMEOUT);
+}
+// サーバの値（items・lastUpdated）と退避を突き合わせて決める。done(kind)：'match'／'resent'／'other'
+function _bgDecide(p, items, lastUpdated, done){
+  var cur = _readPending();
+  if(!cur || cur.req !== p.req || cur.stop){ _updateUnsentLine(); return done('other'); }
+  _bgSeen = true;
+  if(_payloadMatches(items, cur.items)){ _bgDelivered(cur.req); return done('match'); }
+  if(lastUpdated && lastUpdated > cur.at){
+    // 後から別の保存があった：送り直すと新しい保存を古い内容で戻してしまう。届いていたかも確かめられないので黙って消す
+    _bgDelivered(cur.req);
+    return done('other');
+  }
+  _bgSend(cur, done);
+}
+function _bgSend(cur, done){
+  cur.tries = (cur.tries || 1) + 1;
+  _savePendingObj(cur);
+  _updateUnsentLine();
+  _bgBusy = true;
+  var fin = false;
+  function end(kind){
+    if(fin) return; fin = true; _bgBusy = false;
+    if(kind === 'ok') _bgDelivered(cur.req); else { _bgArm(); _updateUnsentLine(); }
+    done(kind === 'ok' ? 'resent' : 'other');
+  }
+  var url = API_URL+'?action=saveHaitatsu&data='+encodeURIComponent(JSON.stringify(cur.items))+'&_cb='+Date.now();
+  try{ url += '&reqId='+encodeURIComponent(cur.req || '') + _auditQuery({ via:'jsonp', why:'auto', n:cur.tries }); }catch(e){}
+  jsonp(url, 'cb_bgsave', function(res){
+    if(res && res.success) return end('ok');
+    if(res && res.success === false && !res.retryable){
+      var o = _readPending();
+      if(o && o.req === cur.req){ o.stop = 'rejected'; o.reason = String(res.error || ''); _savePendingObj(o); _updateUnsentLine(); }
+    }
+    end('fail');
+  }, function(){ end('fail'); }, SAVE_TIMEOUT, {
+    lateGraceMs: SAVE_LATE_GRACE,
+    onLate: function(res){ if(res && res.success) _bgDelivered(cur.req); }
+  });
+}
+function _bgDelivered(req){
+  var cur = _readPending();
+  if(!cur || cur.req !== req) return;
+  _clearPending();
+  clearTimeout(_bgTimer); _bgTimer = null;
+  _updateUnsentLine();
+}
+// 送り直しが届いたら、画面を黙って最新に直す（入力中・保存中・取得中は触らない）
+function _bgReload(kind){
+  if(kind === 'other') return;
+  if(state.view === 'fresh' && !state.dirty && !state.saveState) _latestFetch.load();
+}
+// 起動直後の最新の受け取り：退避があれば、先に照合・送り直しを済ませてから描く
+// （古い土台のまま編集に入って、押した内容を上書きしないため。待つ間は「最新を取得中…」のまま）。
+// 戻り値 true＝こちらで引き取った
+function _bgHoldLatest(res){
+  if(!_bgStartup) return false;
+  _bgStartup = false;
+  var p = _readPending();
+  if(!p || p.stop || _bgBusy) return false;
+  _bgDecide(p, res.items, res.lastUpdated || '', function(kind){
+    if(kind === 'resent') _latestFetch.load();
+    else _applyLatest(res.items, res.lastUpdated || '');
+  });
+  return true;
+}
+// 起動時：7日を過ぎた退避は消す。設定で「送り直さない」なら残っている分を消す
+function _bgTidy(){
+  var un = _un(), p = _readPending();
+  if(p && (!un.RESEND || un.expired(p.first))) _clearPending();
+}
+// 何度送っても届かないときだけ、目立たない一行（出す条件・出す／出さないは unsent-notice.js）
+function _updateUnsentLine(){
+  var un = _un(), p = _readPending(), lines = [];
+  if(p && un.due(p.first, (p.tries || 1) - 1, p.stop === 'rejected', Date.now(), _bgSeen)){
+    var who = un.md(p.first) + ' ' + String(p.at||'').slice(11, 16) + ' の配達商品情報の保存';
+    lines.push(p.stop === 'rejected' ? who + 'をサーバが受け付けませんでした' + (p.reason ? '（' + p.reason + '）' : '')
+             :                         who + 'がサーバに届いていません');
+  }
+  un.render(lines);
 }
 
+// ============ 未保存の入力を守る（固定バー＋3層）============
+// 【2026-09-10 追加】保存ボタンを押さずにアプリを閉じて入力が消える事故が2〜3回。
+// 主因は保存ボタンが文書末尾にしか無く、しかも position:sticky の保存バーが
+// z-index:100 の固定フッターの裏に潜り込んでスクロール途中では見えなかったこと。
+// 対策の主役は「未保存バーの固定表示」(.unsaved-bar)で、以下の3層はその保険。
+//   層1 入力のたびに端末へ下書きを退避する（GASへは送らない）
+//   層2 離脱しようとしたら警告する（アプリ内リンクはその場で保存できる）
+//   層3 次回起動時に下書きがあればバナーで復元/破棄を選ばせる
+//
+// 【自動保存（GASへの自動送信）は採用しない】
+// 臨時品目のH列JSONで、失効した extras を落とした状態で保存するとH列が空で
+// 上書きされる事故が過去にあり、そのときの対処が「保存ボタンを押さないでください」
+// という周知だった。自動送信はその避難路を潰すため入れない。下書きは端末内に
+// 留め、サーバへ書くのは人が保存ボタンを押したときだけ。
+// 【2026-10-06 廃止】層1（下書きの自動退避 haitatsu_draft_v1）と層3（次回起動時の復元バナー）。
+// 保存ボタンを押していない入力は、アプリを消したら破棄する（杉さん要望）。固定バーと離脱警告（層2）は残す。
+
+// state.dirty の変更は必ずここを通す。固定バーと状態がずれないようにする。
+function _setDirty(v){
+  state.dirty = !!v;
+  _updateUnsavedBar();
+  updateUriage();   // 入力はすべてここを通る（state.data を書いた後に呼ばれる）
+}
+// 固定バーの状態（件C / 2026-09-21）。
+//   ''        … 変更なし。バーを出さない
+//   'dirty'   … 未保存の変更がある → 保存ボタン
+//   'saving'  … 送信中／確認中。画面は止めない → ボタンなし
+// 【2026-10-06】'failed'（保存できませんでした）／'unknown'（確認できませんでした）＋「再送する」は廃止。
+// 届いたか確かめられないものは裏で送り直す（_bg*）。
+function _saveBarState(){
+  return state.saveState === 'saving' ? 'saving' : '';
+}
+function _updateUnsavedBar(){
+  var bar = document.getElementById('unsavedBar');
+  if(!bar) return;
+  var st    = _saveBarState();
+  var dirty = !!state.dirty;
+  var show  = (state.mode === 'edit' && (dirty || st !== ''));
+  bar.hidden = !show;
+  bar.className = 'unsaved-bar' + (st ? ' sb-' + st : '');
+  var lbl = document.getElementById('unsavedLbl');
+  var act = document.getElementById('unsavedAct');
+  if(!lbl || !act) { if(show) document.body.classList.add('has-unsaved'); else document.body.classList.remove('has-unsaved'); return; }
+  if(dirty){
+    // 保存中でも、その後に入力があれば「いま画面にある値を保存する」が要る。
+    lbl.textContent = (st === 'saving') ? '● 未保存（前の保存を送信中…）' : '● 未保存';
+    act.innerHTML = '<button class="save-btn" onclick="doSave()">💾 保存する</button>';
+  } else if(st === 'saving'){
+    lbl.textContent = '● 保存中…';
+    act.innerHTML = '';
+  }
+  // 文書末尾が固定バーに隠れないよう本文の下端余白を増やす／戻す
+  if(show) document.body.classList.add('has-unsaved');
+  else     document.body.classList.remove('has-unsaved');
+}
+
+// ---- 層2: 離脱時の警告 ----
+// 【0-4 の判定】Android Chrome と、ホーム画面に追加した PWA(standalone) で
+// 確実に発火するのは visibilitychange の hidden だけ。
+//   ・visibilitychange(hidden) … タブ切替・ホームボタン・アプリスワイプ終了・
+//       画面消灯のいずれでも発火する。OSがプロセスを破棄する前の最後の機会。
+//   ・pagehide … 遷移・破棄では発火するが、PWAのタスクスワイプ終了では
+//       発火しないことがある（bfcache入りとプロセス終了で挙動が割れる）。
+//   ・beforeunload … タブを閉じる/戻る/リロードでは効くが、モバイルの
+//       アプリ終了では発火しない。さらに標準ダイアログは文言を差し替えられず、
+//       独自ボタンも置けない仕様（Chrome）。
+// したがって役割を分ける:
+//   アプリ内リンクでの離脱 → 自前モーダル（＝その場で保存できるボタンを置ける）
+//   タブを閉じる/戻る/リロード → beforeunload の標準ダイアログ（保険）
+//   常時の警告             → 固定バー .unsaved-bar 自体（保存ボタン付き）
+// 【2026-10-06】アプリを消したとき（visibilitychange hidden）の下書きの書き込みは廃止（アプリを消したら破棄）。
+var _pendingLeaveHref = null;   // 「保存してから移動」の待ち先
+var _leaving = false;           // 自前導線での離脱中。beforeunload を二重に出さない
+
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState !== 'hidden'){
+    _updateUnsavedBar();       // 復帰時に未保存なら保存ボタン付きバーを出し直す
+  }
+});
+window.addEventListener('beforeunload', function(e){
+  if(_leaving) return;                                  // 自前モーダルで合意済み
+  if(!(state.dirty && state.mode === 'edit')) return;   // 変更が無ければ警告しない
+  e.preventDefault();
+  e.returnValue = '';
+  return '';
+});
+
+// アプリ内リンク（🏠 ホームに戻る / 📝 日報入力へ）からの離脱を捕まえる。
+// ここは自前モーダルを出せる＝「その場で保存する」ボタンを置ける唯一の離脱経路。
+function _bindLeaveGuards(){
+  var links = document.querySelectorAll('.footer a, .nippo-link-btn');
+  for(var i=0;i<links.length;i++){
+    links[i].addEventListener('click', function(e){
+      if(!(state.dirty && state.mode === 'edit')) return;   // 変更が無ければ素通し
+      e.preventDefault();
+      _showLeaveModal(this.getAttribute('href'));
+    });
+  }
+}
+function _showLeaveModal(href){
+  var ov = document.createElement('div');
+  ov.className = 'price-modal-ov';
+  ov.innerHTML = '<div class="price-modal"><div class="price-modal-ttl">未保存の変更があります</div>'
+    + '<div class="leave-modal-msg">保存せずに移動すると、入力した内容は破棄されます。</div>'
+    + '<div class="leave-modal-btns">'
+    + '<button type="button" class="leave-save">💾 保存してから移動</button>'
+    + '<button type="button" class="leave-go">保存せずに移動</button>'
+    + '<button type="button" class="leave-cancel">この画面に戻る</button>'
+    + '</div></div>';
+  document.body.appendChild(ov);
+  function close(){ if(ov.parentNode) ov.parentNode.removeChild(ov); }
+  ov.querySelector('.leave-save').onclick   = function(){ close(); _pendingLeaveHref = href; doSave(); };
+  ov.querySelector('.leave-go').onclick     = function(){ close(); _leaving = true; window.location.href = href; };
+  ov.querySelector('.leave-cancel').onclick = function(){ close(); };
+  ov.addEventListener('click', function(e){ if(e.target === ov) close(); });
+}
+
+/// ============ 最新だけを表示する（2026-10-04 杉さん要望）============
+// 従来（SWR）は 端末に残した値（localStorage）→ スナップショット（haitatsu.json）→ GAS の順に描いていたため、
+// 開いた直後に古い納品数が出て2〜3秒後に最新へ切り替わっていた。最終更新の表示を見て
+// 「これが正しい」と思い、古い数字で商品を持って行くミスにつながる。
+//   ・起動時・復帰時（最新の受け取りから RESUME_STALE_MS 以上）は数字を出さず「最新を取得中…」。
+//     GAS getHaitatsu の応答で確定してから描く
+//   ・スナップショット（haitatsu.json）は使わない。getHaitatsu はシートを直接読む（保存でキャッシュも消える）ので、
+//     スナップショットが GAS の応答より新しいことは無い
+//   ・取得できなければ数字なしで「最新を取得できませんでした」＋再取得。裏で自動の再取得を続ける。
+//     前回の数字を見る手段は設けない（杉さん決定 2026-10-04 09:54）。納品数・残在庫/販売数は端末にも残さない
+//   ・最新が確定するまで編集モードに入れない（toggleMode。restoreDraft・resendPending は 2026-10-06 に廃止）
+// 【2026-10-04 失敗画面を減らす】取得は makeLatestFetcher（4秒・すぐエラーで2本目、遅れた応答は90秒まで受け取る、
+// 失敗後は 5秒後・15秒後・以後60秒ごとに自動で取り直す）。旧：すぐエラーなら2本目を出さずに失敗・遅れは25秒まで・
+// 自動の取り直しは8秒後に1回だけ（残在庫・販売数は手動だけ）。
+var LATEST_ONLY_BUILD = 'latest-only-20261004';   // 本番反映の確認用マーカー
+var RESUME_STALE_MS   = 60000;
+function forceReload(){ location.reload(); }
+
 function _applyHaitatsuData(items, lastUpdated){
-  // 臨時品目は「その日限り」。前日以前の指示は読み込み時点で落とす
-  // （＝翌日以降に自動で持ち越さない。残在庫の参照表示は zaikoExtras 側で継続）。
-  state.data = _purgeStaleExtras(items || {});
+  // 【2026-09-29】臨時品目を読み込み時に落とすのはやめた（消すまで残す）。
+  // ここでは各品目の終了日（extrasUntil）を ''（消すまで）にそろえる正規化だけを行う。
+  // 【2026-08-14 修正・重要】必ずコピーしてから正規化する。渡されたオブジェクト（サーバの生データ）は書き換えない
+  // （2026-08-14 に坂戸千代田店の¥300×4 がその端末だけ消えたままになった事故の原因）。
+  var d = JSON.parse(JSON.stringify(items || {}));
+  // 全経路共通の連絡事項は商品データ（state.data）に入れない（商品の保存で送り返さない）
+  state.memo = _memoParse(d[MEMO_KEY]);
+  delete d[MEMO_KEY];
+  state.nourin = _nourinParse(d[NOURIN_KEY]);   // 農林公園の休みも同じ（読むだけ）
+  delete d[NOURIN_KEY];
+  state.data = _normExtras(d);
   state.lastUpdated = lastUpdated || '';
   state.origData = JSON.parse(JSON.stringify(state.data));
   state.loaded = true;
   renderRoute();
 }
 
-// lastUpdated('yyyy-MM-dd HH:mm:ss')を比較可能なミリ秒に変換。空/不正は0。
-function _luMs(lu){
-  if(!lu) return 0;
-  var t = Date.parse(String(lu).replace(' ','T'));
-  return isNaN(t) ? 0 : t;
-}
-// 鮮度ガード：現在表示中(state.lastUpdated)より新しいデータの場合のみ差し替える。
-//  - 一度も描画していない(!state.loaded)場合は無条件採用（初回表示）。
-//  - 編集中(dirty)は入力を失わないよう一切上書きしない。
-//  - 採用時はlocalStorageキャッシュも更新（次回0秒表示 & 以後の上書きガードの基準）。
-// これにより generated_at が新しくても lastUpdated が古いスナップショットが、
-// 新しいlocalStorage/表示中データを上書きするバグを防ぐ。
-function _applyIfNewer(items, lastUpdated){
-  if(state.dirty) return false;
-  if(!state.loaded || _luMs(lastUpdated) > _luMs(state.lastUpdated)){
-    _applyHaitatsuData(items, lastUpdated);
-    _writeCache({ items: items, lastUpdated: lastUpdated });
-    return true;
-  }
-  return false;
+// 1本出す（makeLatestFetcher の send）。_cb は途中の HTTP キャッシュに古い応答を返させないため
+function _sendJsonp(url, base){
+  return function(ok, err, late, t, l, fl){
+    apiJsonp(url+'&_cb='+Date.now()+'_'+Math.random().toString(36).slice(2,6), base, ok, err, t,
+      { lateGraceMs: l, onLate: late, flog: fl });
+  };
 }
 
-function _updateStaleBanner(msg){
-  var el = document.getElementById('stale_notice');
-  if(!msg){
-    if(el) el.parentNode.removeChild(el);
+var _latestFetch = makeLatestFetcher({
+  action: 'getHaitatsu',
+  send: _sendJsonp(API_URL+'?action=getHaitatsu', 'cb_get'),
+  isOk: function(res){ _applyIrai(res); return !!(res && res.success && res.items); },
+  onData: function(res){ if(_bgHoldLatest(res)) return; _applyLatest(res.items, res.lastUpdated || ''); },
+  onFail: function(){ _latestFailed(); }
+});
+// 数字を消して「最新を取得中…」にし、取りに行く（起動時・復帰時）
+function _beginLatestLoad(){
+  state.view = 'loading';
+  state.loaded = false;
+  state.retrying = false;
+  _updateUnsavedBar();
+  renderRoute();
+  _latestFetch.load();
+}
+function _applyLatest(items, lastUpdated){
+  state.retrying = false;
+  state.view = 'fresh';
+  state.freshAt = Date.now();
+  // 入力中（保存中）の値は上書きしない。最新が確定する前は編集できないので、通常ここには来ない
+  if(state.dirty || state.saveState === 'saving'){
+    state.memo = _memoParse(items && items[MEMO_KEY]);   // 連絡事項は納品数の入力と別なので最新にする
+    state.nourin = _nourinParse(items && items[NOURIN_KEY]);
+    renderRoute(); return;
+  }
+  _applyHaitatsuData(items, lastUpdated);
+}
+function _latestFailed(){
+  state.retrying = false;
+  if(state.view === 'loading') state.view = 'failed';
+  renderRoute();
+}
+// 失敗の画面の「再取得」：失敗の画面のまま取りに行き、届いたら描く（自動の取り直しと同じ経路）
+function retryLatest(){
+  if(state.view === 'fresh' || state.retrying || _latestFetch.busy()) return;
+  state.retrying = true;
+  _latestFetch.retry();
+  renderRoute();
+}
+
+// 復帰時（アプリ・タブに戻ったとき）。
+//   ・日付が変わっていたら開き直す（「今日」の判定は画面を開いた時点の日付で持っているため）
+//   ・最新の受け取りから RESUME_STALE_MS 以上たっていれば、数字を消して取り直す
+//   ・編集中（未保存・保存中）は納品数に触らず、残在庫/販売数だけ取り直す
+function _localYmd(){
+  var n = new Date();
+  return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0');
+}
+function _onForegroundLatest(){
+  var busy = state.dirty || !!state.saveState;
+  if(_localYmd() !== todayStr){ if(!busy){ _leaving = true; location.reload(); } return; }
+  // 取得中・失敗の表示中：始めてから4秒以上たった取得を捨てて出し直す（スリープ中に宙に浮いた要求を待ち続けない）
+  if(state.view !== 'fresh'){ _latestFetch.kick(); return; }
+  // 編集モードで残在庫/販売数が取得中・失敗なら、同じく出し直す
+  if(state.mode === 'edit' && (state.zaikoView !== 'fresh' || state.zaikoRecheckFailed || state.zaikoRevalidating)) _kickZaiko();
+  if(Date.now() - state.freshAt < RESUME_STALE_MS) return;
+  if(state.mode === 'edit' && busy){
+    if(_prepareZaiko()){ renderRoute(); _fetchZaiko(0); }
     return;
   }
-  if(!el){
-    el = document.createElement('div');
-    el.id = 'stale_notice';
-    el.style.cssText = 'background:#fff3e0;color:#e65100;border:1px solid #ffb74d;border-radius:8px;padding:6px 10px;margin:0 16px 8px;font-size:12px;text-align:center;font-weight:600';
-    var app = document.getElementById('app');
-    if(app && app.parentNode) app.parentNode.insertBefore(el, app);
-  }
-  el.textContent = msg;
+  if(state.mode === 'edit'){ state.mode = 'view'; _updateModeBtn(); }   // 編集は最新が確定してから入り直す
+  _beginLatestLoad();
 }
+document.addEventListener('visibilitychange', function(){
+  if(document.visibilityState === 'visible'){ try{ _onForegroundLatest(); }catch(e){} try{ if(!_bgStartup) _bgArm(0); }catch(e){} }
+});
+window.addEventListener('online', function(){ try{ _onForegroundLatest(); }catch(e){} try{ if(!_bgStartup) _bgArm(0); }catch(e){} });
+window.addEventListener('pageshow', function(e){ if(e.persisted){ try{ _onForegroundLatest(); }catch(err){} } });
 
-function _fetchSnapshot(cb){
-  // キャッシュバスターで CDN/ブラウザキャッシュを回避
-  var url = SNAPSHOT_URL + '?_=' + Date.now();
-  fetch(url, { cache: 'no-store' }).then(function(r){
-    if(!r.ok) throw new Error('http ' + r.status);
-    return r.json();
-  }).then(function(j){
-    if(!j || !j.generated_at){ cb(null); return; }
-    var gen = Date.parse(j.generated_at);
-    if(isNaN(gen)){ cb(null); return; }
-    if(Date.now() - gen > SNAPSHOT_MAX_AGE_MS){
-      // 古すぎる → 使わない（配達員が古いデータを新しいと誤認するのを防止）
-      cb(null, { tooOld: true, generated_at: j.generated_at });
-      return;
-    }
-    cb({ items: j.items||{}, lastUpdated: j.lastUpdated||'', generated_at: j.generated_at });
-  }).catch(function(){ cb(null); });
+// ============ 店舗依頼ボードのアラート（2026-10-03）============
+// getHaitatsu の応答の irai（未完了の依頼すべて。近い順に最大50件）を、配達データの更新判定（lastUpdated）とは
+// 関係なく、応答が届くたびに反映する。スナップショット（haitatsu.json）には載らないので、
+// GAS の応答が届いた時点で出る。
+// 帯は #app の直前（stale_notice などと同じ差し込み方）。押すと小窓に内容、そこから依頼ボードへ。
+function _applyIrai(res){
+  if(!res || !res.success || !res.irai || typeof IraiNotice === 'undefined') return;
+  state.irai = res.irai;
+  _renderIraiNotice();
 }
-
-function _fetchFromGas(onDone){
-  // GAS直取得（コールドスタート考慮で1回自動リトライ）
-  jsonp(API_URL+'?action=getHaitatsu','cb_get',function(res){
-    if(res && res.success){
-      onDone({ items: res.items||{}, lastUpdated: res.lastUpdated||'' });
-    } else {
-      onDone(null);
-    }
-  },function(){
-    if(_haitatsuRetries===0){
-      _haitatsuRetries++;
-      setTimeout(function(){ _fetchFromGas(onDone); }, 2000);
-    } else {
-      onDone(null);
-    }
-  });
+function _renderIraiNotice(){
+  if(typeof IraiNotice === 'undefined') return;
+  IraiNotice.render(state.irai, { onNavigate: function(href){
+    // 未保存の変更があれば、ホーム・日報へのリンクと同じ離脱確認を出す
+    if(state.dirty && state.mode === 'edit') _showLeaveModal(href);
+    else window.location.href = href;
+  }});
 }
 
 function loadInitial(){
-  var cache = _readCache();
-  // レガシーキーからのマイグレーション（旧`haitatsu_latest`しか持たない端末のため）
-  if(!cache){
-    try {
-      var legacy = localStorage.getItem(LS_HAITATSU_LATEST);
-      if(legacy){
-        var items = JSON.parse(legacy) || {};
-        cache = { items: items, lastUpdated: '', cachedAt: 0 };
-      }
-    } catch(e){}
-  }
+  // 端末に残した値もスナップショットも先に描かない（上の方針）。
+  // 【2026-08-14 変更】残在庫/販売数は編集モード専用の表示なので、初期表示（＝閲覧モード）では取得しない。
+  _beginLatestLoad();
+}
 
-  // Step 1: キャッシュ即描画（0秒表示）
-  var haveDisplay = false;
-  if(cache){
-    _applyHaitatsuData(cache.items, cache.lastUpdated);
-    _updateStaleBanner('🔄 最新確認中…');
-    state.dataStale = true;
-    haveDisplay = true;
+// 再検証で数字が変わった店舗×価格を洗い出す。固定4価格(items)と臨時(extras)を
+// 同じ規則で見るので、両者の挙動が割れない。初回表示（旧値が無い）は光らせない。
+function _zaikoChangedKeys(oldItems, newItems, oldEx, newEx){
+  var ch = {}, n = 0;
+  function num(v){ return parseInt(v,10)||0; }
+  function walk(o, nw){
+    Object.keys(nw||{}).forEach(function(sn){
+      var per = nw[sn] || {};
+      Object.keys(per).forEach(function(p){
+        var a = o && o[sn] && o[sn][p];
+        if(!a) return;                 // 旧値が無い＝初回。ハイライト対象外
+        var b = per[p] || {};
+        if(num(a.zan) !== num(b.zan) || num(a.sales) !== num(b.sales)){
+          ch[sn+''+p] = true; n++;
+        }
+      });
+    });
   }
+  walk(oldItems, newItems);
+  walk(oldEx, newEx);
+  return n ? ch : null;
+}
+function zaikoCellUpd(storeName, price){
+  return (state.zaikoChanged && state.zaikoChanged[storeName+''+price]) ? ' upd' : '';
+}
 
-  // Step 2: スナップショット試行（鮮度ガード付き）。
-  //   generated_at はスナップショット自体の鮮度(6h以内か)判定にのみ使う（_fetchSnapshot内）。
-  //   採用可否は lastUpdated 比較で決める（_applyIfNewer）ので、generated_atが新しくても
-  //   lastUpdatedが古いスナップショットは新しい表示中/localStorageデータを上書きしない。
-  _fetchSnapshot(function(snap, meta){
-    if(snap){
-      _applyIfNewer(snap.items, snap.lastUpdated);
-      haveDisplay = true;
+// ============ 残在庫/販売数の出どころマージ（件A / 2026-09-21）============
+// 【なぜ必要か】2026-09-08 18:42、ヤオコー皆野店で
+//   スナップショット(18:41生成) ¥198 売11/残33 ← 新しい
+//   GAS getYaokoZaiko          ¥198 売7 /残37 ← 古い（L2キャッシュの遅れ）
+// となり、従来の「GASが返ればスナップショットを捨てる」優先順位のせいで
+// 新しい値を古い値が上書きした（tenpo はどちらも44で一致）。18:47には解消。
+// 逆向きも起きる: 2026-09-21 18:55 の実測では
+//   スナップショット(13:41生成) ¥198 売3  ← 5時間古い（snapshot_writer が
+//                                            Cloud Run の120秒タイムアウトで落ちた）
+//   GAS                        ¥198 売17 ← 正しい
+// つまり「どちらが新しいか」は固定できない。片側を優先する設計では必ずどちらかで逆行する。
+//
+// 【採る規則】販売数は1日の中で減らない（変わらないことはある）という性質を使う。
+//   tenpo    : GAS を優先（日報の訂正が即時に効くのは GAS 経路だけ）→ snap
+//   sales    : 出どころの中で最大（＝いちばん新しい）
+//   hasSales : どれかが真なら真
+//   zan      : 下の式で再計算（各出どころの zan は採用しない）
+//   片方にしか無いセルは、ある方をそのまま使う
+//
+// 【参照日をまたいで混ぜない】actualDate が違う出どころは同じ日のデータではないので、
+// いちばん新しい参照日のものだけでマージする。これをしないと前日の販売数が
+// 当日の max に持ち込まれる（朝、当日データが出る前は前日値を表示する仕様のため）。
+var ZAIKO_MERGE_BUILD = 'zaiko-merge-20260921';
+
+function _zaikoNum(v){ var n = parseInt(v, 10); return isNaN(n) ? 0 : n; }
+
+// 残在庫の式。snapshot_writer._compute_zaiko_from_all_data / GAS getYaokoZaiko /
+// GAS _computeExtraZaiko_ の3箇所と厳密に同じにすること。
+//   chin  = 陳列数(新形式) > 0 ? 陳列数 : S+A+B+C品     ← tenpo に含めて渡ってくる
+//   tenpo = chin + 蘇生庫 + 値引き
+//   zan   = hasSales ? max(tenpo - 販売数, 0) : tenpo
+function _zaikoZan(tenpo, sales, hasSales){
+  return hasSales ? Math.max(_zaikoNum(tenpo) - _zaikoNum(sales), 0) : _zaikoNum(tenpo);
+}
+
+// 同一 店舗×価格 のセルを、出どころの配列からマージする。
+// cells: [{src:'gas'|'snap', e:{zan,tenpo,sales,hasSales}}, ...]
+// 【2026-10-04】端末に残した値はマージ元にしない。この回に取得した GAS とスナップショットだけ。
+var _ZAIKO_TENPO_PREF = ['gas', 'snap'];
+function _mergeZaikoCell(cells){
+  var sales = 0, hasSales = false, tenpo = null;
+  for(var i = 0; i < cells.length; i++){
+    var e = cells[i].e || {};
+    var sv = _zaikoNum(e.sales);
+    if(sv > sales) sales = sv;                 // 販売数は大きい方＝新しい方
+    if(e.hasSales === true) hasSales = true;   // どれかが真なら真
+  }
+  for(var k = 0; k < _ZAIKO_TENPO_PREF.length && tenpo === null; k++){
+    for(var j = 0; j < cells.length; j++){
+      if(cells[j].src === _ZAIKO_TENPO_PREF[k]){ tenpo = _zaikoNum((cells[j].e || {}).tenpo); break; }
     }
-    if(haveDisplay){
-      // 即表示できている → 「確認中」は消す。GASは裏で静かに正として確認する
-      //（配達員の体感速度を悪化させない）。
-      _updateStaleBanner(null);
-      state.dataStale = false;
-    }
-    // Step 3: GASを正として裏で必ず確認（SWR完成形）。
-    //   スナップショット採否に関わらず実行。lastUpdatedがより新しければ差し替え＆キャッシュ更新。
-    //   これで他端末の最新保存も次のスナップショット生成を待たず反映される。
-    //   GASが遅い/失敗しても表示は既に出ているため体感速度は悪化しない。失敗時は静かに諦める
-    //  （「最終更新 ◯月◯日 ◯時」の鮮度表示は last-upd 表示として維持される）。
-    _fetchFromGas(function(gres){
-      if(gres){
-        _applyIfNewer(gres.items, gres.lastUpdated);
-        _updateStaleBanner(null);
-        state.dataStale = false;
-        return;
-      }
-      // GAS失敗
-      if(!haveDisplay){
-        // キャッシュもスナップショットも無い→空描画（renderRoute内の「未入力」表示に任せる）
-        _applyHaitatsuData({}, '');
-        _updateStaleBanner('⚠️ サーバ接続失敗。しばらく待って再読み込みしてください。');
-      }
-      // haveDisplay時は静かに諦める（既に表示済み・鮮度表示は維持）
+  }
+  if(tenpo === null) tenpo = 0;
+  return { zan: _zaikoZan(tenpo, sales, hasSales), tenpo: tenpo, sales: sales, hasSales: hasSales };
+}
+
+// items（固定4価格）と extras（臨時品目）は入れ物が違うだけで構造が同じなので、
+// 同じ関数でマージする（両者の挙動が割れないようにするため）。
+function _mergeZaikoTree(use, key){
+  var bag = {};
+  use.forEach(function(x){
+    var tree = x.d[key] || {};
+    Object.keys(tree).forEach(function(sn){
+      var per = tree[sn] || {};
+      Object.keys(per).forEach(function(pr){
+        if(!per[pr] || typeof per[pr] !== 'object') return;
+        if(!bag[sn]) bag[sn] = {};
+        if(!bag[sn][pr]) bag[sn][pr] = [];
+        bag[sn][pr].push({ src: x.src, e: per[pr] });
+      });
     });
   });
-  // 【2026-08-12 変更】臨時品目の残在庫/販売数は閲覧モードでも表示するため、
-  // 初期表示の裏で用意する（スナップショット優先。メイン表示はブロックしない）。
-  if(_prepareZaiko()) _fetchZaiko(0);
+  var out = {};
+  Object.keys(bag).forEach(function(sn){
+    out[sn] = {};
+    Object.keys(bag[sn]).forEach(function(pr){ out[sn][pr] = _mergeZaikoCell(bag[sn][pr]); });
+  });
+  return out;
 }
 
-// ============ 残在庫/販売数のSWRキャッシュ ============
-// 値と「その値の参照日(actualDate)」をセットで保存する。参照日を必ず一緒に持つことで、
-// キャッシュを表示している間も『いつ時点の値か』を正しく出せる（当日日付の誤表示を防ぐ）。
-// 何日も前の値を出し続けないよう保存から7日で破棄する。日付ベースの足切りはしないので、
-// 「当日データが現れるまで前日値を出し続ける」既存要件は壊さない。
-var ZAIKO_CACHE_MAX_AGE_MS = 7 * 24 * 3600 * 1000;
-function _readZaikoCache(){
-  try {
-    var raw = localStorage.getItem(LS_ZAIKO_CACHE);
-    if(!raw) return null;
-    var o = JSON.parse(raw);
-    if(!o || typeof o !== 'object' || !o.items || !o.dataDate) return null;
-    if(!_zaikoItemsHaveValues(o.items)) return null;          // 空キャッシュは使わない
-    if(!o.cachedAt || (Date.now() - o.cachedAt) > ZAIKO_CACHE_MAX_AGE_MS) return null;
-    return o;
-  } catch(e){ return null; }
+// gas / snap のうち、参照日がいちばん新しいものだけをマージして返す。
+// 出どころが1つも無ければ null。
+function _mergeZaikoSources(){
+  var srcs = [];
+  ['gas', 'snap'].forEach(function(k){
+    var d = state.zaikoSrc[k];
+    if(d && d.dataDate) srcs.push({ src: k, d: d });
+  });
+  if(!srcs.length) return null;
+  var newest = '';
+  srcs.forEach(function(x){ if(x.d.dataDate > newest) newest = x.d.dataDate; });
+  var use = srcs.filter(function(x){ return x.d.dataDate === newest; });
+  return { items: _mergeZaikoTree(use, 'items'),
+           extras: _mergeZaikoTree(use, 'extras'),
+           dataDate: newest,
+           uriage: _mergeUriage(use, newest) };
 }
-// 有効判定は従来どおり既存4価格(items)だけで行う。臨時(extras)は付随データとして
-// 一緒に保存するだけで、キャッシュ/スナップショットの採否には関与させない
-// （extras の有無で判定を変えると 2026-07-22 の「空スナップショット採用」型の
-//   回帰を作りかねないため）。
-function _writeZaikoCache(items, dataDate, extras){
-  try {
-    if(!dataDate || !_zaikoItemsHaveValues(items)) return;    // 空は保存しない
-    localStorage.setItem(LS_ZAIKO_CACHE, JSON.stringify({
-      items: items, extras: extras || {}, dataDate: dataDate, cachedAt: Date.now()
-    }));
-  } catch(e){ /* 容量超等は無視 */ }
-}
-
-// 取得成功時の共通適用。state更新＋キャッシュ書き込み＋再描画。
-function _applyZaiko(items, dataDate, extras){
-  state.zaiko = items || {};
-  state.zaikoExtras = extras || {};
-  state.zaikoDataDate = dataDate || todayStr;
-  state.zaikoLoaded = true;
-  state.zaikoLoading = false;
-  state.zaikoFromCache = false;
-  state.zaikoError = false;
-  _writeZaikoCache(state.zaiko, state.zaikoDataDate, state.zaikoExtras);
-  if(state.loaded) renderRoute();
-}
-// 取得失敗（スナップショットもGASもダメ）。キャッシュ表示中ならその値と参照日は
-// そのまま維持して「更新失敗」を添える。何も出せていなければ失敗を明示する
-// （黙って「-」＝値なし表示に戻さない）。
-function _zaikoFailed(){
-  state.zaikoLoading = false;
-  state.zaikoError = true;
-  if(state.loaded) renderRoute();
+// 【2026-10-11 案C】エスマルシェの売上合計（税抜・値引後）を店舗別に。販売数と同じく1日の中で減らないので店舗ごとに最大。
+// 更新回の時刻（esm.updateTime "HH:MM"）は参照日と同じ日のものだけ採る（目安）。
+function _mergeUriage(use, dataDate){
+  var by = {}, upd = '', seen = false;
+  use.forEach(function(x){
+    if(x.d.uriage) seen = true;   // 応答に売上の項目があった（中身が空でも）
+    var u = x.d.uriage || {};
+    Object.keys(u).forEach(function(sn){ var n = _zaikoNum(u[sn]); if(!(sn in by) || n > by[sn]) by[sn] = n; });
+    var e = x.d.esm;
+    if(e && e.date === dataDate && e.updateTime && e.updateTime > upd) upd = e.updateTime;
+  });
+  return { by: by, updateTime: upd, seen: seen };
 }
 
-// 残在庫/販売数を取得。
-// 優先順位:
-//   0. localStorage キャッシュ（_prepareZaiko で描画前に適用。0秒表示）
-//   1. GCS zaiko.json（generated_atが6時間以内で、date=todayStr、値が非空なら採用。~200ms）
-//   2. GAS getYaokoZaiko（フォールバック。温まっていれば1.5〜2秒、コールドスタート時は10秒超）
-// 残在庫は補助情報なのでメイン表示はブロックしない。
-function _fetchZaiko(attempt){
-  // Step 1: スナップショット試行（初回のみ。attempt>0 は GAS リトライ）
-  if(attempt === 0){
-    _fetchZaikoSnapshot(function(snap){
-      if(snap){
-        _applyZaiko(snap.items || {}, snap.actualDate || todayStr, snap.extras || {});
-        return;
-      }
-      // スナップショット失敗（無し・古い・空・fetch失敗）→ GAS直取得
-      _fetchZaikoGas(0);
-    });
+/// 取得成功時の共通適用。出どころを記録し、マージ結果で state を更新して再描画する。
+// source: 'snapshot'（GCS zaiko.json）/ 'gas'（getYaokoZaiko）
+// snapGenAt: スナップショットのときだけ、その generated_at
+// 【件A / 2026-09-21】items をそのまま state.zaiko に入れず、出どころをマージする（販売数の逆行を防ぐ）。
+// 【2026-10-04】この回の GAS が届くまでは描かない（スナップショットは持っておくだけ）。
+//   GAS が先に届き、スナップショットがまだなら ZAIKO_SNAP_WAIT_MS だけ待って1回で描く
+//   （待たないと販売数だけ後から書き換わる2段階の表示になる）。
+var ZAIKO_SNAP_WAIT_MS = 500;
+var _zaikoHoldT = null;
+function _applyZaiko(items, dataDate, extras, source, snapGenAt, uriage, esm){
+  var isGas = (source === 'gas');
+  state.zaikoSrc[isGas ? 'gas' : 'snap'] = {
+    items: items || {}, extras: extras || {}, dataDate: dataDate || todayStr,
+    uriage: (uriage && typeof uriage === 'object') ? uriage : null, esm: esm || null,
+    genAt: isGas ? 0 : (Date.parse(snapGenAt || '') || 0)
+  };
+  if(isGas){
+    state.zaikoGasAt = Date.now();
+    state.zaikoRevalidating = false;
+    state.zaikoRecheckFailed = false;
+  }
+  if(!state.zaikoSrc.gas) return;   // 最新（GAS）がまだ。スナップショットは持っておくだけ（GAS が取れなければ使わない）
+  if(isGas && state.zaikoSnapPending){
+    clearTimeout(_zaikoHoldT);
+    _zaikoHoldT = setTimeout(_commitZaiko, ZAIKO_SNAP_WAIT_MS);
     return;
   }
-  _fetchZaikoGas(attempt);
+  _commitZaiko();
+}
+function _commitZaiko(){
+  clearTimeout(_zaikoHoldT); _zaikoHoldT = null;
+  var merged = _mergeZaikoSources();
+  if(!merged) return;
+  // ハイライトは「マージ後の値の変化」で判定する。逆行はマージで吸収されて値が動かないので光らない。
+  // 取得中から最新になったとき（前の数字を出していない）は光らせない。
+  var prevShown = (state.zaikoView === 'fresh');
+  state.zaikoChanged = prevShown
+    ? _zaikoChangedKeys(state.zaiko, merged.items, state.zaikoExtras, merged.extras)
+    : null;
+  state.zaiko = merged.items;
+  state.zaikoExtras = merged.extras;
+  state.zaikoDataDate = merged.dataDate;
+  state.zaikoUriage = merged.uriage;
+  state.zaikoView = 'fresh';
+  state.zaikoLoaded = true;
+  state.zaikoLoading = false;
+  state.zaikoError = false;
+  state.zaikoFromGas = true;
+  renderRoute();
+  // ハイライトは3秒のCSSアニメーション。終わったら状態だけ落とす（再描画はしない）。
+  if(state.zaikoChanged){
+    clearTimeout(window._zaikoUpdTimer);
+    window._zaikoUpdTimer = setTimeout(function(){ state.zaikoChanged = null; }, 3500);
+  }
+}
+// 取得失敗（GAS が返らない・_pending が続く）。数字は出さない。
+// 60秒以内に受け取った最新を出している最中の再確認が失敗したときは、その値を残して「再確認できなかった」を添える。
+function _zaikoFailed(){
+  clearTimeout(_zaikoHoldT); _zaikoHoldT = null;
+  state.zaikoLoading = false;
+  state.zaikoRevalidating = false;
+  if(state.zaikoView === 'fresh'){ state.zaikoRecheckFailed = true; renderRoute(); return; }
+  state.zaikoView = 'failed';
+  state.zaikoLoaded = false;
+  state.zaikoError = true;
+  renderRoute();
+}
+function retryZaiko(){
+  if(state.zaikoView === 'loading' || state.zaikoRevalidating) return;
+  _zaikoBeginLoad();
+  renderRoute();
+  _fetchZaiko(0);
+}
+
+// 残在庫/販売数を取得。GAS getYaokoZaiko（L2キャッシュから即座に訂正後の値を返せる。フル計算は誘発しない）を正とし、
+// スナップショット zaiko.json は販売数の取り込み（大きい＝新しいときだけ）にだけ使う。
+// 【2026-10-04】どちらも描く前に GAS を待つ。取得は納品指示と同じく4秒で2本目・10秒で見切り。
+var _zaikoGen = 0;
+function _fetchZaiko(attempt){
+  var gen = (attempt === 0) ? ++_zaikoGen : _zaikoGen;
+  if(attempt === 0){
+    state.zaikoSnapPending = true;
+    _fetchZaikoSnapshot(function(snap){
+      if(gen !== _zaikoGen) return;
+      state.zaikoSnapPending = false;
+      if(snap){
+        _applyZaiko(snap.items || {}, snap.actualDate || todayStr, snap.extras || {},
+                    'snapshot', snap.generated_at);
+      } else if(_zaikoHoldT){
+        _commitZaiko();   // スナップショットが無い・古い → 待っていた GAS をそのまま描く
+      }
+    });
+  }
+  state.zaikoRevalidating = true;
+  _fetchZaikoGas(attempt, gen);
 }
 
 // zaiko スナップショットの items に「実データ」が1件でも入っているか。
 // 重要: items は {} でも truthy なので、存在チェック(!j.items)では空を弾けない。
 //   Cloud Run の早朝実行(4:30)は当日データが未収集のため items={} を書き出す。
-//   これを有効なスナップショットとして採用すると、GAS の直近日フォールバックへ
-//   落ちず「残:-／売:-」になる（2026-07-22 早朝の障害）。
+//   これを有効なスナップショットとして採用すると「残:-／売:-」になる（2026-07-22 早朝の障害）。
 // 判定はキーの存在ではなく「値が有効か」で行う。店舗×価格のいずれかに
 //   hasSales=true または zan/tenpo/sales のいずれかが非0 があれば実データとみなす。
-//   全店・全価格が 0 かつ hasSales=false（＝行はあるが値が空）も無効扱いにする。
 function _zaikoItemsHaveValues(items){
   if(!items || typeof items !== 'object') return false;
   var stores = Object.keys(items);
@@ -1546,11 +2603,8 @@ function _fetchZaikoSnapshot(cb){
     return r.json();
   }).then(function(j){
     if(!j || !j.generated_at || !j.items){ cb(null); return; }
-    // 値ベースの非空判定。空なら鮮度に関わらず GAS 直近日フォールバックへ。
     if(!_zaikoItemsHaveValues(j.items)){ cb(null); return; }
-    // extras キーが無いスナップショットは「臨時品目に未対応の古い生成元」が
-    // 書いたもの。採用すると臨時の残在庫/販売数が空のまま固定されてしまうので、
-    // 鮮度に関わらず GAS 直取得へ倒す（生成元が更新されれば自動で解消する）。
+    // extras キーが無いスナップショットは「臨時品目に未対応の古い生成元」が書いたもの。使わない。
     if(!j.extras || typeof j.extras !== 'object'){ cb(null); return; }
     // date が今日と一致することを厳密確認（日付が変わったら snapshotが古い）
     if(j.date && j.date !== todayStr){ cb(null); return; }
@@ -1562,37 +2616,52 @@ function _fetchZaikoSnapshot(cb){
   }).catch(function(){ cb(null); });
 }
 
-// GAS直取得（従来の実装。SWR失敗時のフォールバック）。
-function _fetchZaikoGas(attempt){
-  jsonp(API_URL+'?action=getYaokoZaiko&date='+encodeURIComponent(todayStr),
-    attempt>0 ? 'cb_zaiko_retry' : 'cb_zaiko',
-    function(res){
-      if(res && res.success && res.items && !res._pending){
-        _applyZaiko(res.items, res.actualDate || res.date || todayStr, res.extras || {});
-        return;
-      }
-      // _pending: サーバが getAllData フル計算中。1回だけ4秒後に再取得。
-      if(attempt===0 && res && res._pending){
-        setTimeout(function(){ _fetchZaikoGas(1); }, 4000);
-        return;
-      }
-      _zaikoFailed();
-    },
-    function(){ _zaikoFailed(); }
-  );
+// GAS getYaokoZaiko（L1/L2 キャッシュからのみ計算し、getAllData のフル計算は誘発しない。
+// ミス時は _pending を即返す設計）。
+// 【2026-10-04 失敗画面を減らす】取得は makeLatestFetcher（納品指示と同じ。失敗後も 5秒後・15秒後・以後60秒ごとに
+// 自動で取り直す。ただし編集モードの間だけ＝閲覧モードでは残在庫/販売数を出さないので取りに行かない）。
+// 最初の試行が _pending だけで終わったときは「取得中」のまま次の試行（5秒後）を待つ（旧：4秒後に1回だけ取り直し）。
+var _zaikoSawPending = false, _zaikoFirstTry = false;
+var _zaikoFetch = makeLatestFetcher({
+  action: 'getYaokoZaiko',
+  send: function(ok, err, late, t, l, fl){
+    _sendJsonp(API_URL+'?action=getYaokoZaiko&date='+encodeURIComponent(todayStr), 'cb_zaiko')(ok, err, late, t, l, fl);
+  },
+  isOk: function(res){
+    if(res && res._pending) _zaikoSawPending = true;
+    return !!(res && res.success && res.items && !res._pending);
+  },
+  onData: function(res){
+    _zaikoFirstTry = false;
+    _applyZaiko(res.items, res.actualDate || res.date || todayStr, res.extras || {}, 'gas', null, res.uriage, res.esm);
+  },
+  onFail: function(){
+    var keepLoading = _zaikoFirstTry && _zaikoSawPending && state.zaikoView === 'loading';
+    _zaikoFirstTry = false;
+    if(keepLoading) return;   // GAS が計算を始めたところ。「取得中」のまま次の試行を待つ
+    _zaikoFailed();
+  },
+  keepRetrying: function(){ return state.mode === 'edit'; }
+});
+function _fetchZaikoGas(attempt, gen){
+  if(attempt === 0){ _zaikoSawPending = false; _zaikoFirstTry = true; _zaikoFetch.load(); }
+  else _zaikoFetch.retry();
+}
+// 復帰・回線切替のとき（編集モードで残在庫/販売数が取得中・失敗・再確認中）
+function _kickZaiko(){
+  if(state.zaikoView === 'failed' || state.zaikoRecheckFailed) state.zaikoRevalidating = true;
+  _zaikoFetch.kick();
 }
 
+// ---- 起動（2026-10-06）----
+// 起動時に「確認中」「未送信の入力があります」「下書きを復元」の帯は出さない。
+// 保存ボタンを押した分の退避が残っていれば、最新の受け取りのときに裏で照合・送り直す（_bgHoldLatest）。
+_bgTidy();
 renderRouteTabs();
 loadInitial();
-// 端末に退避された未送信入力があれば再送導線を出す。
-// ただし退避は「送信を始める前」に書くので、保存中にリロード・タブ復帰した場合は
-// 実際には保存が成立していることがある。まずサーバへ確認し、一致していれば
-// バナーを出さずに黙って解消する（誤った未送信表示で不安にさせない）。
-_updatePendingBanner();
-(function(){
-  var p = _readPending();
-  if(p && p.items) _scheduleRecheck(p.items, [300, 6000, 15000]);
-})();
+_updateUnsentLine();
+// アプリ内離脱ガード（未保存のまま移動しようとしたら確かめる）
+_bindLeaveGuards();
 </script>
 </body>
 </html>

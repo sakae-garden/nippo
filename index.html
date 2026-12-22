@@ -54,6 +54,8 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .store-list{display:flex;flex-direction:column;gap:8px}
 .store-btn{display:flex;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:13px 16px;cursor:pointer;width:100%;text-align:left;font-family:inherit;box-shadow:var(--shadow);transition:transform .1s}
 .store-btn:active{transform:scale(.98)}
+.nk-tag:not(:empty){display:inline-block;margin-left:8px;padding:1px 8px;border-radius:6px;background:#c62828;color:#fff;font-size:12px;font-weight:700;vertical-align:middle}
+.nk-form-band{background:#c62828;color:#fff;font-size:17px;font-weight:700;text-align:center;padding:10px;border-radius:10px;margin-bottom:12px}
 .store-btn.yaoko,.store-btn.choku,.store-btn.others{border-left:1px solid var(--border)}
 .si{font-size:22px;margin-right:12px}.sinfo{flex:1}
 .sname{font-size:15px;font-weight:600;color:var(--ink)}.ssub{font-size:11px;color:var(--sub);margin-top:1px}
@@ -604,12 +606,13 @@ function renderHome() {
       // 【2026-11-19 杉さん 09:32】直売所（男衾・川本）の値段シールは機能ごとやめた（表示も計算も無い）。
       var s=STORE_DEFS[id], sub=(cfg.storeContacts&&cfg.storeContacts[s.name])||'';
       var sentAt=_sent[id];
-      html+='<button class="store-btn '+s.cls+(sentAt!==undefined?' sent':'')+'" onclick="openStore(\''+id+'\')"><span class="si">'+s.icon+'</span><span class="sinfo"><span class="sname">'+s.name+'</span>'+(sub?'<br><span class="ssub">'+sub+'</span>':'')+'</span>'+(sentAt!==undefined?'<span class="sdone">✓ 送信'+(sentAt?' '+eH(sentAt):'')+'</span>':'')+'<span class="sarr">›</span></button>';
+      html+='<button class="store-btn '+s.cls+(sentAt!==undefined?' sent':'')+'" onclick="openStore(\''+id+'\')"><span class="si">'+s.icon+'</span><span class="sinfo"><span class="sname">'+s.name+'</span>'+(id==='nourin'?'<span class="nk-tag" id="nkHome"></span>':'')+(sub?'<br><span class="ssub">'+sub+'</span>':'')+'</span>'+(sentAt!==undefined?'<span class="sdone">✓ 送信'+(sentAt?' '+eH(sentAt):'')+'</span>':'')+'<span class="sarr">›</span></button>';
     });
     html+='</div>';
   });
   html+='</div>';
   document.getElementById('app').innerHTML=html;
+  _nourinPaint();
   // 届いていない日報の一行（何度送っても届かないときだけ。2026-10-06）
   _updateUnsentLine();
   // 納品指示が取れていない／当日分が無いときの警告バー
@@ -1048,6 +1051,7 @@ function fetchHaitatsuBackground(attempt) {
       haitatsuInfo = { target: target, lastUpdated: String(res.lastUpdated||'') };
       haitatsuLatest = res.items;
       haitatsuFreshAt = Date.now();
+      _nourinPaint();
       haitatsuStatus = (target === todayStr) ? 'ok' : 'stale';
       if(haitatsuStatus === 'ok') _applyHaitatsuToOpenForm();
       _updateHaitatsuNotice();
@@ -1182,6 +1186,8 @@ function _updateHaitatsuNotice(){
 function renderForm() {
   var s=state.store, p=s.prices, cfg=state.config||getDefaultConfig();
   var html='<div class="screen">';
+  // 農林公園の休みの当日は「本日休み」（入力は止めない）
+  if(state.storeId==='nourin') html+='<div id="nkForm"></div>';
 
   // ① 担当者選択
   html+='<div class="staff-sec"><div class="staff-lbl">担当者</div><div class="staff-btns">';
@@ -1213,6 +1219,27 @@ function renderForm() {
   html+='<div class="submit-spacer"></div></div>';
   html+='<div class="submit-float"><button class="submit-btn" id="submitBtn" onclick="doSubmit()">✅ 送信する</button></div>';
   document.getElementById('app').innerHTML=html;
+  _nourinPaint();
+}
+
+// ===== 農林公園の休み（2026-12-22・テストまで）=====
+// 配達商品情報と同じシートの1行（店舗名 __農林公園の休み__・コメント列に JSON）。getHaitatsu の items に載るので通信は増えない。
+// ホームページに書いてある日だけ（決まりから計算しない）。この画面は当日休みなら「本日休み」を出すだけ（入力は止めない）。
+// テスト用：?today=YYYY-MM-DD で休みの判定の「今日」だけを変える
+var NOURIN_KEY = '__農林公園の休み__';
+var _nourinTodayStr = (function(){ var m=/[?&]today=(\d{4}-\d{2}-\d{2})/.exec(location.search); return m ? m[1] : todayStr; })();
+function _nourinIsToday(){
+  var e = haitatsuLatest && haitatsuLatest[NOURIN_KEY], o = null;
+  try { o = e && e.comment ? JSON.parse(String(e.comment)) : null; } catch(x){}
+  return !!(o && Array.isArray(o.dates) && o.dates.indexOf(_nourinTodayStr) >= 0);
+}
+// 描画し直さずに差し込む（入力中の欄を触らない）
+function _nourinPaint(){
+  var off = _nourinIsToday();
+  var h = document.getElementById('nkHome');
+  if(h) h.textContent = off ? '本日休み' : '';
+  var f = document.getElementById('nkForm');
+  if(f) f.innerHTML = off ? '<div class="nk-form-band">本日は農林公園は休みです</div>' : '';
 }
 
 // 【新】表形式1画面入力: 行=価格帯、列=納品/陳列数/(蘇生庫)/値引き/持ち帰り

@@ -169,6 +169,15 @@ body.has-unsaved .toast{bottom:130px}
 .last-upd{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;color:var(--ink);background:#fff;border:1px solid var(--border);border-left:4px solid var(--green);border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow);letter-spacing:.02em}
 .last-upd.none{color:#b71c1c;border-left-color:#d32f2f;background:#ffebee}
 
+/* 農林公園の休み（2026-12-22）。当日は最上段に赤い帯（スクロールしても見える）・欄はグレー */
+.nk-band{position:sticky;top:0;z-index:90;background:#c62828;color:#fff;font-size:17px;font-weight:700;text-align:center;line-height:1.4;padding:12px 10px;margin:-16px -16px 14px;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.nk-line{padding:6px 14px;font-size:12.5px;color:#455a64;background:#f5f7f8;border-bottom:1px solid var(--border)}
+.nk-line.old{color:#8d6e63}
+.nk-stale{padding:7px 14px;font-size:12.5px;font-weight:700;color:#795548;background:#fff8c4;border-bottom:1px solid #f0d860}
+.nk-today{padding:8px 14px;font-size:20px;font-weight:700;color:#b71c1c;background:#eceff1;border-bottom:1px solid var(--border);text-align:center;letter-spacing:.1em}
+.cm-card.nk-off{background:#eceff1}
+.cm-card.nk-off .cm-hdr{background:#cfd8dc}
+
 /* 全経路共通の連絡事項（2026-12-03）。閲覧モードの最上段・編集モードは売上の下で入力 */
 .memo-box{background:#fff8e1;border:1px solid #ffcc80;border-left:6px solid #e65100;border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
 .memo-ttl{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#e65100;letter-spacing:.04em;margin-bottom:6px}
@@ -1137,6 +1146,92 @@ function _memoSend(text){
   }
   send();
 }
+// ============ 農林公園の休み（2026-12-22 杉さん依頼・テストまで）============
+// 休みの日はシートの1行（店舗名 NOURIN_KEY・コメント列に JSON）。全経路共通メモと同じ置き方で、getHaitatsu の
+// items にそのまま載る（GAS・Cloud Run とも変更なし）。state.data には入れない＝商品の保存で送り返さない。
+// 書くのは毎朝の自動処理（snapshot_writer.py → collectors/nourin_kyuen.py）だけ。この画面は読むだけ。
+//   { dates:[ 'YYYY-MM-DD', … ], url, checkedAt:'YYYY-MM-DDTHH:MM', ok:true|false, status:'ok'|'fail', failAt, failReason }
+// ホームページに文字で書いてある日だけ（「これからの休園日は」＋〈開園期間〉の外の年末年始）。
+// 第2・第4火曜などの決まりから計算しない（杉さん決定 2026-12-22 08:59・09:08）。
+// 「更新できていない」＝ fail（①接続できない ②休みの文字が無い）か、checkedAt から2日以上（③。毎日読むので）。
+// 次に読み取れたら ok に戻り、お知らせは自動で消える。
+var NOURIN_KYUEN_BUILD = 'nourin-kyuen-20261222b';   // 本番反映の確認用マーカー
+var NOURIN_KEY = '__農林公園の休み__';
+var NOURIN_STALE_DAYS = 2;
+var NOURIN_AHEAD_DAYS = 14;   // 欄に出すのは向こう2週間
+// テスト用：?today=YYYY-MM-DD で休みの判定の「今日」だけを変える（保存・他の判定には使わない）
+var nourinToday = (function(){
+  var m = /[?&]today=(\d{4}-\d{2}-\d{2})/.exec(location.search);
+  if(!m) return today;
+  var p = m[1].split('-');
+  return new Date(+p[0], +p[1]-1, +p[2], today.getHours(), today.getMinutes());
+})();
+function _ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function _nourinParse(entry){
+  var raw = entry && entry.comment, o = null;
+  if(!raw) return null;
+  try { o = JSON.parse(String(raw)); } catch(e){}
+  if(!o || typeof o !== 'object') return null;
+  return { dates: Array.isArray(o.dates) ? o.dates.filter(function(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s); }).sort() : [],
+           checkedAt: String(o.checkedAt || ''), status: (o.ok === false ? 'fail' : String(o.status || 'ok')) };
+}
+function _nourinIsToday(){
+  var k = state.nourin;
+  return !!(k && k.dates.indexOf(_ymd(nourinToday)) >= 0);
+}
+function _nourinStale(){
+  var k = state.nourin;
+  if(!k) return true;   // 行が無い＝一度も更新できていない
+  if(k.status === 'fail' || !k.checkedAt) return true;
+  // 日付で数える（12/22 に更新 → 12/24 で2日）。時刻で数えると朝と夕方で出たり出なかったりする。
+  // ?today は休みの判定だけに使い、ここは本当の今日で数える
+  var p = k.checkedAt.slice(0,10).split('-'), t = new Date(+p[0], +p[1]-1, +p[2]);
+  var t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  return isNaN(t) || Math.round((t0 - t)/86400000) >= NOURIN_STALE_DAYS;
+}
+function _md(s){ var p = s.split('-'); return (+p[1])+'/'+(+p[2]); }
+function _mdw(s){ var p = s.split('-'); return _md(s)+'（'+DAYS[new Date(+p[0], +p[1]-1, +p[2]).getDay()]+'）'; }
+// 「12/29（火）〜1/3（土）・1/12（火）」：連続した日はまとめる
+function _nourinRangeText(ds){
+  var out = [], i = 0;
+  while(i < ds.length){
+    var j = i;
+    while(j+1 < ds.length){
+      var a = ds[j].split('-'), nx = new Date(+a[0], +a[1]-1, +a[2]+1);
+      if(_ymd(nx) !== ds[j+1]) break;
+      j++;
+    }
+    out.push(j > i ? _mdw(ds[i])+'〜'+_mdw(ds[j]) : _mdw(ds[i]));
+    i = j+1;
+  }
+  return out.join('・');
+}
+// 一番上の帯（休みの当日だけ。閲覧・編集の両方・どの経路でも）
+function _nourinBandHtml(){
+  if(!_nourinIsToday()) return '';
+  return '<div class="nk-band" id="nkBand">本日（'+eH(_mdw(_ymd(nourinToday)))+'）は農林公園は休みです</div>';
+}
+// 農林公園の欄の中（見出しの下）
+function _nourinCardHtml(){
+  var k = state.nourin, h = '';
+  var stale = _nourinStale();
+  if(stale){
+    var c = k && k.checkedAt ? _md(k.checkedAt.slice(0,10)) : 'なし';
+    h += '<div class="nk-stale">⚠ 休みの情報が更新できていません（最後に更新：'+eH(c)+'）</div>';
+  }
+  if(_nourinIsToday()) h += '<div class="nk-today">本日休み</div>';
+  if(k){
+    var t0 = _ymd(nourinToday), e = new Date(nourinToday.getFullYear(), nourinToday.getMonth(), nourinToday.getDate()+NOURIN_AHEAD_DAYS), t1 = _ymd(e);
+    var ds = k.dates.filter(function(s){ return s >= t0 && s <= t1; });
+    if(ds.length){
+      // 更新できていないときは、最後に取れた分だと分かるようにする
+      var asOf = stale && k.checkedAt ? '<span>（'+eH(_md(k.checkedAt.slice(0,10)))+' 時点の情報）</span>' : '';
+      h += '<div class="nk-line'+(stale?' old':'')+'">休み：'+eH(_nourinRangeText(ds))+asOf+'</div>';
+    }
+  }
+  return h;
+}
+
 function updateStoreSubtotal(storeName){
   var el = document.getElementById('st_'+esc(storeName));
   if(el) el.textContent = '合計 '+storeSubtotal(storeName)+'個';
@@ -1428,6 +1523,8 @@ function _renderRouteUnsafe(){
   }
   var ro = state.mode==='view' ? 'readonly' : '';
   var html = '';
+  // 農林公園の休みの当日は、閲覧・編集とも一番上に赤い帯（スクロールしても見える）
+  html += _nourinBandHtml();
   // 全経路共通の連絡事項（閲覧モードの最上段。空なら出さない）
   if(state.mode==='view') html += _memoViewHtml();
 
@@ -1527,7 +1624,9 @@ function _renderRouteUnsafe(){
     ot.forEach(function(id){
       var d = STORE_DEFS[id], nm=d.name;
       var v = (state.data[nm] && state.data[nm].comment) || '';
-      html += '<div class="cm-card"><div class="cm-hdr"><span class="cm-icon">'+d.icon+'</span><span class="cm-name">'+eH(nm)+'</span></div><div class="cm-body">';
+      var nk = (id === 'nourin');
+      html += '<div class="cm-card'+(nk && _nourinIsToday()?' nk-off':'')+'"><div class="cm-hdr"><span class="cm-icon">'+d.icon+'</span><span class="cm-name">'+eH(nm)+'</span></div>'
+            + (nk ? _nourinCardHtml() : '') + '<div class="cm-body">';
       if(state.mode==='view' && !v){
         html += '<div class="cm-empty">（コメント未入力）</div>';
       } else {
@@ -2108,6 +2207,8 @@ function _applyHaitatsuData(items, lastUpdated){
   // 全経路共通の連絡事項は商品データ（state.data）に入れない（商品の保存で送り返さない）
   state.memo = _memoParse(d[MEMO_KEY]);
   delete d[MEMO_KEY];
+  state.nourin = _nourinParse(d[NOURIN_KEY]);   // 農林公園の休みも同じ（読むだけ）
+  delete d[NOURIN_KEY];
   state.data = _normExtras(d);
   state.lastUpdated = lastUpdated || '';
   state.origData = JSON.parse(JSON.stringify(state.data));
@@ -2146,6 +2247,7 @@ function _applyLatest(items, lastUpdated){
   // 入力中（保存中）の値は上書きしない。最新が確定する前は編集できないので、通常ここには来ない
   if(state.dirty || state.saveState === 'saving'){
     state.memo = _memoParse(items && items[MEMO_KEY]);   // 連絡事項は納品数の入力と別なので最新にする
+    state.nourin = _nourinParse(items && items[NOURIN_KEY]);
     renderRoute(); return;
   }
   _applyHaitatsuData(items, lastUpdated);
