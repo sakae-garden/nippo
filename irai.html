@@ -164,7 +164,7 @@ var LS_DEVICE_ID  = lsKey('device_id_v1');     // 日報・配達商品情報と
 try{ localStorage.removeItem(lsKey('irai_cache_v1')); }catch(e){}
 var LS_IRAI_QUEUE = lsKey('irai_queue_v1');    // まだサーバで確認できていない操作
 var LS_IRAI_STAFF = lsKey('irai_staff_v1');    // 前回選んだ入力者
-var PAGE_BUILD = 'yaoko-all-20261222';      // 配信確認マーカー・保存送信ログの「画面の版」
+var PAGE_BUILD = 'yaoko-all-20261222b';      // 配信確認マーカー・保存送信ログの「画面の版」
 var PAGE_SESSION = 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // この画面を開いている間の印
 // unsent-notice.js を読み込めなかった端末：送り直しは続け、一行は出さない
 function _un(){
@@ -173,7 +173,9 @@ function _un(){
 }
 var OTHER_ID = 'other', OTHER_NAME = 'その他';
 // 【2026-12-22 杉さん要望】ヤオコー全店共通（チラシなど）。1件の依頼として持ち、完了も1回。帯はヤオコーの各店に出る（irai-notice.js）
-var ALL_ID = IraiNotice.ALL_YAOKO_ID, ALL_NAME = 'ヤオコー全店';
+// （irai-notice.js が古いまま端末に残っていても動くように、無ければここで持つ）
+var ALL_ID = IraiNotice.ALL_YAOKO_ID || 'yaoko_all', ALL_NAME = 'ヤオコー全店';
+function allLabel(){ return IraiNotice.allLabel ? IraiNotice.allLabel() : ALL_NAME + '（' + yaokoStoreIds().length + '店）'; }
 var DEFAULT_STAFF = ['八島', '青柳', '杉', 'その他'];
 
 var SEND_TIMEOUT   = 10000;  // 1回の送信を見切るまで（配達商品情報と同じ）
@@ -717,7 +719,7 @@ function openDetail(id){
   if(!it) return;
   S.detailId = id; S.form = null;
   var dueTxt = it.status === '完了' ? '完了' : IraiNotice.diff(todayStr, it.shukkaDate) < 0 ? '期限切れ・未完了' : IraiNotice.dueLabel(it.shukkaDate, todayStr);
-  var h = '<div class="sheet-ttl">'+eH(it.storeId === ALL_ID ? IraiNotice.allLabel() : it.storeName)
+  var h = '<div class="sheet-ttl">'+eH(it.storeId === ALL_ID ? allLabel() : it.storeName)
     + '<button class="sheet-x" type="button" onclick="closeSheet()">✕</button></div>'
     + '<dl class="dl"><dt>出荷対応日</dt><dd>'+eH(IraiNotice.md(it.shukkaDate))+'　<span class="due '+dueClass(it)+'">'+eH(dueTxt)+'</span></dd>'
     + '<dt>依頼日</dt><dd>'+eH(IraiNotice.md(it.iraiDate))+'</dd>'
@@ -784,7 +786,7 @@ function renderForm(){
     + (f.storeId===ALL_ID ? '✓ ' : '📢 ') + 'ヤオコー全店共通<small>'+(f.storeId===ALL_ID ? yaokoStoreIds().length+'店すべてに出します（1件で登録）' : 'チラシなど全店の依頼は1回で登録')+'</small></button>'
     + '<div class="f-or">または 1店ずつ選ぶ</div>'
     + '<select class="f-sel'+(f.storeId?'':' empty')+'" id="fStore" onchange="fPick(this,\'storeId\')">'
-    + opt('', '店舗を選ぶ', f.storeId) + '<optgroup label="ヤオコー全店共通">' + opt(ALL_ID, IraiNotice.allLabel() + was(ALL_ID), f.storeId) + '</optgroup>'
+    + opt('', '店舗を選ぶ', f.storeId) + '<optgroup label="ヤオコー全店共通">' + opt(ALL_ID, allLabel() + was(ALL_ID), f.storeId) + '</optgroup>'
     + '<optgroup label="ヤオコー">';
   yaokoStoreIds().forEach(function(id){ h += opt(id, IraiNotice.shortStore(STORE_DEFS[id].name) + was(id), f.storeId); });
   h += '</optgroup><optgroup label="その他">' + opt(OTHER_ID, 'その他（ハーズなど）' + was(OTHER_ID), f.storeId) + '</optgroup></select>'
