@@ -18,7 +18,25 @@
   // b − a の日数
   function diff(a, b){ var x=parse(a), y=parse(b); return (x&&y) ? Math.round((y-x)/86400000) : NaN; }
   function md(ds){ var d=parse(ds); return d ? (d.getMonth()+1)+'/'+d.getDate()+'('+WD[d.getDay()]+')' : String(ds||''); }
-  function shortStore(name){ return String(name||'').replace(/^ヤオコー/,'').replace(/店$/,'') || 'その他'; }
+  // 【2026-12-22】ヤオコー全店共通の依頼（店舗ID yaoko_all・1件で持つ）。ヤオコーの各店の帯にも出す
+  var ALL_YAOKO_ID = 'yaoko_all';
+  function yaokoCount(){
+    var D = global.STORE_DEFS || {}, n = 0;
+    Object.keys(D).forEach(function(k){ if(D[k] && D[k].type === 'yaoko') n++; });
+    return n || 13;
+  }
+  function allLabel(){ return 'ヤオコー全店（'+yaokoCount()+'店）'; }
+  function shortStore(name){
+    if(String(name||'') === 'ヤオコー全店') return allLabel();
+    return String(name||'').replace(/^ヤオコー/,'').replace(/店$/,'') || 'その他';
+  }
+  // storeId の店に出す依頼か（全店共通はヤオコーの店すべてに出す）
+  function forStore(it, storeId){
+    if(it.storeId === storeId) return true;
+    if(it.storeId !== ALL_YAOKO_ID) return false;
+    var d = (global.STORE_DEFS || {})[storeId];
+    return !global.STORE_DEFS || !!(d && d.type === 'yaoko');
+  }
   function eH(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function eA(s){ return eH(s).replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
@@ -57,7 +75,7 @@
   function visible(items, today, storeId){
     return (items||[]).filter(function(it){
       if(!it || it.deleted || it.status === '完了' || !it.shukkaDate) return false;
-      if(storeId && it.storeId !== storeId) return false;
+      if(storeId && !forStore(it, storeId)) return false;
       return !isNaN(diff(today || ymd(new Date()), it.shukkaDate));
     }).sort(function(a,b){ return a.shukkaDate < b.shukkaDate ? -1 : a.shukkaDate > b.shukkaDate ? 1 : 0; });
   }
@@ -153,5 +171,5 @@
   }
 
   global.IraiNotice = { render: render, visible: visible, barText: barText, dueLabel: dueLabel, md: md, shortStore: shortStore, diff: diff, ymd: ymd,
-                        level: level, maxLevel: maxLevel };
+                        level: level, maxLevel: maxLevel, ALL_YAOKO_ID: ALL_YAOKO_ID, allLabel: allLabel, forStore: forStore };
 })(window);

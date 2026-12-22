@@ -98,6 +98,13 @@ details.fold .fold-body{margin-top:8px}
 .f-wd{font-size:12px;color:var(--sub);margin-top:4px;min-height:16px}
 .f-text{display:block;width:100%;min-height:130px;font-size:16px;line-height:1.6;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-family:inherit;color:var(--ink);resize:vertical}
 .f-err{font-size:12px;color:var(--red);font-weight:700;margin-top:6px}
+/* 【2026-12-22】ヤオコー全店共通のボタン（店のプルダウンと色を変える） */
+.all-btn{display:block;width:100%;min-height:58px;margin-bottom:8px;padding:9px 12px;border:2px solid #e07b00;border-radius:12px;background:#fff3e0;color:#a84a00;font-family:inherit;font-size:17px;font-weight:700;cursor:pointer;text-align:center;line-height:1.35}
+.all-btn small{display:block;font-size:11px;font-weight:600;opacity:.85}
+.all-btn.on{background:#c94c00;border-color:#c94c00;color:#fff}
+.all-btn:active{opacity:.8}
+.f-or{font-size:11px;color:var(--sub);text-align:center;margin:2px 0 6px}
+.irow-store.all{color:#a84a00}
 
 /* トースト・フッター */
 .toast{position:fixed;bottom:70px;left:0;right:0;display:flex;justify-content:center;padding:0 20px;pointer-events:none;z-index:500}
@@ -157,7 +164,7 @@ var LS_DEVICE_ID  = lsKey('device_id_v1');     // 日報・配達商品情報と
 try{ localStorage.removeItem(lsKey('irai_cache_v1')); }catch(e){}
 var LS_IRAI_QUEUE = lsKey('irai_queue_v1');    // まだサーバで確認できていない操作
 var LS_IRAI_STAFF = lsKey('irai_staff_v1');    // 前回選んだ入力者
-var PAGE_BUILD = 'no-restore-20261006';      // 配信確認マーカー・保存送信ログの「画面の版」
+var PAGE_BUILD = 'yaoko-all-20261222';      // 配信確認マーカー・保存送信ログの「画面の版」
 var PAGE_SESSION = 'P' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);   // この画面を開いている間の印
 // unsent-notice.js を読み込めなかった端末：送り直しは続け、一行は出さない
 function _un(){
@@ -165,6 +172,8 @@ function _un(){
                             md:function(v){ return String(v||''); }, render:function(){} };
 }
 var OTHER_ID = 'other', OTHER_NAME = 'その他';
+// 【2026-12-22 杉さん要望】ヤオコー全店共通（チラシなど）。1件の依頼として持ち、完了も1回。帯はヤオコーの各店に出る（irai-notice.js）
+var ALL_ID = IraiNotice.ALL_YAOKO_ID, ALL_NAME = 'ヤオコー全店';
 var DEFAULT_STAFF = ['八島', '青柳', '杉', 'その他'];
 
 var SEND_TIMEOUT   = 10000;  // 1回の送信を見切るまで（配達商品情報と同じ）
@@ -347,7 +356,7 @@ function yaokoStoreIds(){
   });
   return ids.concat(Object.keys(STORE_DEFS).filter(function(id){ return STORE_DEFS[id].type === 'yaoko' && !seen[id]; }));
 }
-function storeName(id){ return id === OTHER_ID ? OTHER_NAME : ((STORE_DEFS[id] && STORE_DEFS[id].name) || ''); }
+function storeName(id){ return id === OTHER_ID ? OTHER_NAME : id === ALL_ID ? ALL_NAME :((STORE_DEFS[id] && STORE_DEFS[id].name) || ''); }
 function staffList(){
   var c = null;
   try{ c = JSON.parse(localStorage.getItem(LS_CONFIG) || 'null'); }catch(e){}
@@ -624,7 +633,7 @@ function rowHtml(it, kind){
   var late = (kind === 'open' && dueClass(it) === 'late');
   return '<div class="irow'+(late?' late':'')+(kind!=='open'?' dim':'')+'" id="row_'+eA(it.id)+'" data-id="'+eA(it.id)+'" onclick="openDetail(this.getAttribute(\'data-id\'))">'
     + '<div class="irow-date"><div class="d">'+eH(IraiNotice.md(it.shukkaDate))+'</div><div class="due '+dueClass(it)+'">'+eH(due)+'</div></div>'
-    + '<div class="irow-main"><div class="irow-top"><span class="irow-store">'+eH(IraiNotice.shortStore(it.storeName))+'</span></div>'
+    + '<div class="irow-main"><div class="irow-top"><span class="irow-store'+(it.storeId === ALL_ID ? ' all' : '')+'">'+eH(IraiNotice.shortStore(it.storeName))+'</span></div>'
     + '<div class="irow-content">'+eH(String(it.content||'').replace(/\n+/g,' '))+'</div>'
     + '<div class="irow-meta">依頼 '+eH(IraiNotice.md(it.iraiDate))+(it.staff ? '・'+eH(it.staff) : '')+pend+'</div></div>'
     + '<div class="arr">›</div></div>';
@@ -708,7 +717,7 @@ function openDetail(id){
   if(!it) return;
   S.detailId = id; S.form = null;
   var dueTxt = it.status === '完了' ? '完了' : IraiNotice.diff(todayStr, it.shukkaDate) < 0 ? '期限切れ・未完了' : IraiNotice.dueLabel(it.shukkaDate, todayStr);
-  var h = '<div class="sheet-ttl">'+eH(it.storeName)
+  var h = '<div class="sheet-ttl">'+eH(it.storeId === ALL_ID ? IraiNotice.allLabel() : it.storeName)
     + '<button class="sheet-x" type="button" onclick="closeSheet()">✕</button></div>'
     + '<dl class="dl"><dt>出荷対応日</dt><dd>'+eH(IraiNotice.md(it.shukkaDate))+'　<span class="due '+dueClass(it)+'">'+eH(dueTxt)+'</span></dd>'
     + '<dt>依頼日</dt><dd>'+eH(IraiNotice.md(it.iraiDate))+'</dd>'
@@ -770,8 +779,13 @@ function renderForm(){
   // 店舗。1つのプルダウンに「ヤオコー」13店舗と「その他」の見出し。複製では元の店舗に（元の店舗）と添える
   h += '<div class="f-sec"><div class="f-lbl">店舗 <span class="req">必須</span>'
     + (f.mode === 'copy' ? '<span class="f-note">元の店舗：'+eH(IraiNotice.shortStore(storeName(f.fromStoreId)))+'</span>' : '') + '</div>'
+    // 一番上に「ヤオコー全店共通」の大きいボタン（押すと店舗が「ヤオコー全店」になる。もう一度押すと外す）
+    + '<button type="button" class="all-btn'+(f.storeId===ALL_ID?' on':'')+'" id="fAll" onclick="fAllToggle()">'
+    + (f.storeId===ALL_ID ? '✓ ' : '📢 ') + 'ヤオコー全店共通<small>'+(f.storeId===ALL_ID ? yaokoStoreIds().length+'店すべてに出します（1件で登録）' : 'チラシなど全店の依頼は1回で登録')+'</small></button>'
+    + '<div class="f-or">または 1店ずつ選ぶ</div>'
     + '<select class="f-sel'+(f.storeId?'':' empty')+'" id="fStore" onchange="fPick(this,\'storeId\')">'
-    + opt('', '店舗を選ぶ', f.storeId) + '<optgroup label="ヤオコー">';
+    + opt('', '店舗を選ぶ', f.storeId) + '<optgroup label="ヤオコー全店共通">' + opt(ALL_ID, IraiNotice.allLabel() + was(ALL_ID), f.storeId) + '</optgroup>'
+    + '<optgroup label="ヤオコー">';
   yaokoStoreIds().forEach(function(id){ h += opt(id, IraiNotice.shortStore(STORE_DEFS[id].name) + was(id), f.storeId); });
   h += '</optgroup><optgroup label="その他">' + opt(OTHER_ID, 'その他（ハーズなど）' + was(OTHER_ID), f.storeId) + '</optgroup></select>'
     + (f.storeId === OTHER_ID ? '<div class="f-wd">どこの依頼かは内容に書いてください</div>' : '') + '</div>';
@@ -807,6 +821,7 @@ function fSet(k, v, noRender){
 }
 // プルダウン（店舗・入力者）：選んだ値を入れて描き直す（未選択の灰色・「その他」の注記を切り替える）
 function fPick(el, k){ fSet(k, el.value); }
+function fAllToggle(){ if(S.form) fSet('storeId', S.form.storeId === ALL_ID ? '' : ALL_ID); }
 function cancelForm(){
   var f = S.form;
   if(f && f.mode !== 'edit' && String(f.content||'').trim() && !confirm('入力中の内容を破棄します。よろしいですか？')) return;
