@@ -179,6 +179,19 @@ body.has-unsaved .toast{bottom:130px}
 .cm-card.nk-off .cm-hdr{background:#cfd8dc}
 
 /* 全経路共通の連絡事項（2026-12-03）。閲覧モードの最上段・編集モードは売上の下で入力 */
+.gr-box{background:#e8f5e9;border:2px solid #2e7d32;border-radius:12px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+.gr-ttl{font-size:15px;font-weight:700;color:#1b5e20;line-height:1.4}
+.gr-ttl small{font-weight:400;font-size:12px;color:#33691e}
+.gr-day{font-size:12px;color:#33691e;margin:2px 0 6px}
+.gr-st{border-top:1px dashed #81c784;padding-top:6px;margin-top:6px}
+.gr-st:first-of-type{border-top:0;margin-top:0;padding-top:0}
+.gr-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
+.gr-nm{font-size:16px;font-weight:700;color:#222}
+.gr-kg{font-size:26px;font-weight:800;color:#1b5e20;white-space:nowrap}
+.gr-kg.tbd{font-size:16px;color:#e65100}
+.gr-it{font-size:15px;line-height:1.6;color:#333;padding-left:2px}
+.gr-it b{white-space:nowrap}
+.gr-it .tbd{color:#e65100;font-weight:700;white-space:nowrap}
 .memo-box{background:#fff8e1;border:1px solid #ffcc80;border-left:6px solid #e65100;border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
 .memo-ttl{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:12px;font-weight:700;color:#e65100;letter-spacing:.04em;margin-bottom:6px}
 .memo-upd{font-size:11px;font-weight:400;color:#8d6e63;white-space:nowrap;letter-spacing:0}
@@ -1028,6 +1041,86 @@ function _uriageHtml(){
 // 販売数は入力で変わらないので、入力ごとの更新は不要（販売数の取得時に renderRoute で描き直される）。
 function updateUriage(){}
 
+// ============ 原料納品（朝に計量して持っていく）の重さ（2026-12-23 杉さん承認）============
+// 袋詰めせず、朝に計量して持っていく店・商品がある日に「どの商品を何パック分＝何kg」を経路の一番上に出す。
+// 閲覧モードはその経路の店だけ、編集モードは全経路分。数が0・計画の無い日は出さない。
+// 読むのはこのファイルの中の設定だけ（シート・GAS・Cloud Run は変えない。全経路共通の連絡事項とも別）。
+// 出す日：12時より前は今日の分、12時からは明日の朝の分（前の晩に確かめるため）。?today=YYYY-MM-DD で日を変えて試せる。
+var GENRYO_BUILD = 'genryo-20261223';   // 本番反映の確認用マーカー
+// 1パック分の重さ（g）。null＝まだ決めていない（「重さは確認中」と出し、パック数だけ出す）。決まったらここを直すだけ
+var GENRYO_G = { '398':190, '498':190, '598':280, '980':510, '798':null };
+var GENRYO_NAME = { '398':'3キュッパ（398円）', '498':'498円（年末の3キュッパ）', '598':'5キュッパ（598円）',
+                    '980':'980円', '798':'7キュッパ（798円）' };
+// 原料納品の店と商品（杉さん 2026-12-23）。ここに無い店・商品は計画に数があっても出さない
+var GENRYO_RULE = {
+  'ヤオコー児玉バイパス店': ['398','498','598','980'],   // 全部
+  'ヤオコー坂戸千代田店':   ['798'],
+  'ヤオコー本庄中央店':     ['980']
+};
+// 納品計画（店×日×商品のパック数）。12/25〜31 は 12月の見込みと実績（tougou/next/dec12.html）の店ごとの納品 確定版28。
+// 12/24 は杉さんの全経路共通の連絡事項（12/23 22:13）。計画を変えたらここを直す
+var GENRYO_PLAN = {
+  'ヤオコー児玉バイパス店': {
+    '2026-12-24': { '398':30, '598':5 },
+    '2026-12-25': { '498':20, '598':5 },
+    '2026-12-26': { '498':30, '598':5 },
+    '2026-12-27': { '498':30, '598':5 },
+    '2026-12-28': { '498':40, '598':10, '980':5 },
+    '2026-12-29': { '498':40, '598':10, '980':5 },
+    '2026-12-30': { '498':60, '598':10, '980':5 },
+    '2026-12-31': { '498':60, '598':10, '980':5 }
+  },
+  'ヤオコー坂戸千代田店': {
+    '2026-12-30': { '798':10 },
+    '2026-12-31': { '798':10 }
+  },
+  'ヤオコー本庄中央店': {}   // 確定版28 では本庄中央に 980円 は無い
+};
+function _genryoDay(){
+  var d = new Date(nourinToday.getFullYear(), nourinToday.getMonth(), nourinToday.getDate());
+  if(nourinToday.getHours() >= 12) d.setDate(d.getDate()+1);
+  return _ymd(d);
+}
+function _genryoKg(g){ return (Math.round(g/100)/10).toFixed(1); }
+// その日のその店の原料納品。無ければ null
+function _genryoOf(nm, day){
+  var rule = GENRYO_RULE[nm], plan = GENRYO_PLAN[nm] && GENRYO_PLAN[nm][day];
+  if(!rule || !plan) return null;
+  var items = [], g = 0, tbd = 0;
+  rule.forEach(function(p){
+    var n = parseInt(plan[p], 10);
+    if(!(n > 0)) return;
+    var per = GENRYO_G[p];
+    if(typeof per === 'number'){ items.push({ p:p, n:n, g:n*per }); g += n*per; }
+    else { items.push({ p:p, n:n, g:null }); tbd += n; }
+  });
+  return items.length ? { items:items, g:g, tbd:tbd } : null;
+}
+function _genryoHtml(ids){
+  var day = _genryoDay(), h = '';
+  ids.forEach(function(id){
+    var nm = STORE_DEFS[id] && STORE_DEFS[id].name, r = nm && _genryoOf(nm, day);
+    if(!r) return;
+    var kg = r.items.some(function(it){ return it.g !== null; })
+           ? '<span class="gr-kg">合計 '+_genryoKg(r.g)+'kg</span>'+(r.tbd ? '<span class="gr-kg tbd">＋重さ確認中の'+r.tbd+'パック</span>' : '')
+           : '<span class="gr-kg tbd">重さは確認中</span>';
+    h += '<div class="gr-st"><div class="gr-sum"><span class="gr-nm">'+eH(nm.replace('ヤオコー','').replace(/店$/,''))+'</span>'+kg+'</div>';
+    r.items.forEach(function(it){
+      h += '<div class="gr-it">・'+eH(GENRYO_NAME[it.p] || (it.p+'円'))+' <b>'+it.n+'パック分</b>　'
+         + (it.g !== null ? '<b>'+_genryoKg(it.g)+'kg</b>' : '<span class="tbd">重さは確認中</span>')+'</div>';
+    });
+    h += '</div>';
+  });
+  if(!h) return '';
+  return '<div class="gr-box" id="genryoBox"><div class="gr-ttl">⚖ 原料納品 <small>（袋詰めせず、朝に計量して持っていく）</small></div>'
+       + '<div class="gr-day">'+eH(_mdw(day))+' の朝の分</div>'+h+'</div>';
+}
+function _genryoAllIds(){
+  var seen = {}, out = [];
+  Object.keys(ROUTES).forEach(function(r){ routeYaokoIds(r).forEach(function(id){ if(!seen[id]){ seen[id] = 1; out.push(id); } }); });
+  return out;
+}
+
 // ============ 全経路共通の連絡事項（2026-12-03 杉さん承認）============
 // 配達する人全員に伝えたい連絡を1つだけ持つ。小川・籠原・坂戸のどの経路でも同じものを閲覧モードの最上段に出す。
 // 保存先は配達商品情報シートの1行（店舗名 MEMO_KEY・コメント列に {text, at} の JSON）。getHaitatsu の items に
@@ -1525,6 +1618,8 @@ function _renderRouteUnsafe(){
   var html = '';
   // 農林公園の休みの当日は、閲覧・編集とも一番上に赤い帯（スクロールしても見える）
   html += _nourinBandHtml();
+  // 原料納品の重さ（閲覧＝この経路の店・編集＝全経路）。数が無い日は出ない
+  html += _genryoHtml(state.mode==='view' ? routeYaokoIds(state.route) : _genryoAllIds());
   // 全経路共通の連絡事項（閲覧モードの最上段。空なら出さない）
   if(state.mode==='view') html += _memoViewHtml();
 
