@@ -329,7 +329,7 @@ body.has-unsaved .toast{bottom:130px}
 <div class="unsaved-bar" id="unsavedBar" hidden><span class="unsaved-lbl" id="unsavedLbl">● 未保存</span><span id="unsavedAct"><button class="save-btn" onclick="doSave()">💾 保存する</button></span></div>
 <footer class="footer"><a href="https://sakae-garden.github.io/">🏠 ホームに戻る</a></footer>
 <script src="shared-stores.js"></script>
-<script src="/tougou/next/js/irai12.js?v=29c"></script>
+<script src="/tougou/next/js/irai12.js?v=29d"></script>
 <script src="irai-notice.js"></script>
 <script src="fetch-log.js"></script>
 <script src="nippo-api.js"></script>
@@ -1147,10 +1147,10 @@ function _genryoOf(nm, day){
 // 定番の列は年末の値段に読み替える（¥198 の列に258円・¥398 の列に498円。その店に臨時品目 ¥258／¥498 があればそちらに出す）。
 // 児玉バイパスの原料納品の商品（GENRYO_RULE）は前日納品なので1日前の画面に出す。編集モードは「目安＝依頼−残在庫」も出す
 // 2026-12-24 18:32 杉さん：依頼数を出すのは 258円・498円・598円・980円だけ（99円・298円・大袋・798円は出さない）。980円は列が無いので店ごとのお知らせ
-var IRAI_BUILD = 'irai-20261224c';
+var IRAI_BUILD = 'irai-20261224d';
 var IRAI_COL = { '¥198':258, '¥398':498, '¥598':598 };
 var IRAI_SHOW = { 258:1, 498:1, 598:1, 698:1 };   // マスに出す値段（980円は _irai980Html）
-// 列に一緒に出す値段：本庄中央の 12/30・31 は598円を 698円 で出す（中身・重さは598円と同じ。杉さん 2026-12-24 18:43）。¥598 の列に「依頼10（698円）」
+// 列に一緒に出す値段：本庄中央の 12/29・30 は598円を 698円 で出す（中身・重さは598円と同じ。杉さん 2026-12-24 18:43・日は 18:46）。¥598 の列に「依頼10（698円）」
 var IRAI_ALSO = { 598:698 };
 function _iraiPriceOfExtra(p){ var n = _priceNum(p); return (n === 350 || n === 360 || n === 380) ? 360 : n; }
 function _iraiNum(nm, price){
