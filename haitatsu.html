@@ -216,6 +216,11 @@ body.has-unsaved .toast{bottom:130px}
 .ya-tbl tr.total-row{background:var(--green-bg);border-top:2px solid #66bb6a}
 .ya-tbl tr.total-row td:first-child{color:var(--green);font-weight:700}
 .ya-tbl tr:last-child td{border-bottom:none}
+/* 年末の店舗依頼数（2026-12-24）。数字の上に小さく */
+.ir-v{font-size:10px;font-weight:700;color:#6a4fb3;line-height:1.1;white-space:nowrap;font-family:'Inter','Noto Sans JP',sans-serif}
+.ir-v .ir-m{color:#1565c0;margin-left:3px}
+.ya-cell .ir-v{font-size:10.5px;background:#f1ecfb;border-radius:4px;padding:1px 5px}
+.ya-cell .ir-v .ir-m{display:block;margin:1px 0 0}
 .nh-val{font-size:17px;font-weight:700;color:var(--green);font-family:'Inter','Noto Sans JP',sans-serif;line-height:1.1}
 .nh-val.zero{color:#bbb}
 .zan-mini{font-size:11px;color:var(--orange);font-weight:600;background:#fff3e0;border-radius:4px;padding:2px 6px;display:inline-block;margin-left:6px;vertical-align:middle}
@@ -304,6 +309,7 @@ body.has-unsaved .toast{bottom:130px}
 <div class="unsaved-bar" id="unsavedBar" hidden><span class="unsaved-lbl" id="unsavedLbl">● 未保存</span><span id="unsavedAct"><button class="save-btn" onclick="doSave()">💾 保存する</button></span></div>
 <footer class="footer"><a href="https://sakae-garden.github.io/">🏠 ホームに戻る</a></footer>
 <script src="shared-stores.js"></script>
+<script src="/tougou/next/js/irai12.js?v=29"></script>
 <script src="irai-notice.js"></script>
 <script src="fetch-log.js"></script>
 <script src="nippo-api.js"></script>
@@ -1114,6 +1120,45 @@ function _genryoOf(nm, day){
   });
   return items.length ? { items:items, g:g, tbd:tbd, sale:sale, zen:sale !== day } : null;
 }
+// ============ 年末の店舗依頼数（2026-12-24 杉さん承認）============
+// 年末に各店と決めた数（売り場の日 12/25〜31）を、納品数の表の各マスに小さく出す（閲覧・編集とも）。数が0・計画の無い日は出さない。
+// 依頼数は /tougou/next/js/irai12.js（12月の見込みと実績 dec12 と同じ1か所。読めなければ何も出さない）。日は原料納品と同じ（12時から明日の朝の分）。
+// 定番の列は年末の値段に読み替える（¥198 の列に258円・¥398 の列に498円。その店に臨時品目 ¥258／¥498 があればそちらに出す）。
+// 児玉バイパスの原料納品の商品（GENRYO_RULE）は前日納品なので1日前の画面に出す。編集モードは「目安＝依頼−残在庫」も出す
+var IRAI_BUILD = 'irai-20261224';
+var IRAI_COL = { '¥99':99, '¥198':258, '¥398':498, '¥598':598 };
+function _iraiPriceOfExtra(p){ var n = _priceNum(p); return (n === 350 || n === 360 || n === 380) ? 360 : n; }
+function _iraiNum(nm, price){
+  var I = window.SG_IRAI12, st = null;
+  if(!I || !I.st || !price) return 0;
+  I.st.forEach(function(x){ if(x.nm === nm) st = x; });
+  if(!st) return 0;
+  var day = _genryoDay();
+  var zen = GENRYO_ZENJITSU[nm] && GENRYO_RULE[nm] && GENRYO_RULE[nm].indexOf(String(price)) >= 0;
+  var j = I.dates.indexOf(zen ? _genryoSaleDay(nm, day) : day);
+  if(j < 0) return 0;
+  var v = 0;
+  st.it.forEach(function(it){ if(it.p === price) v += it.v[j] || 0; });
+  return v;
+}
+// 定番の列 p（'¥198' など）の依頼数
+function _iraiForCol(nm, p){
+  var price = IRAI_COL[p];
+  if(!price) return 0;
+  if(price !== _priceNum(p) && extrasOf(nm)['¥'+price] !== undefined) return 0;   // 臨時品目の側に出す
+  return _iraiNum(nm, price);
+}
+// 臨時品目 p（'¥258' など）の依頼数
+function _iraiForExtra(nm, p){ return _iraiNum(nm, _iraiPriceOfExtra(p)); }
+// 小さな表示。z（残在庫）があれば編集モードで「目安」
+function _iraiLbl(n, z){
+  if(!(n > 0)) return '';
+  var m = '';
+  if(state.mode === 'edit' && state.zaikoView === 'fresh' && z && z.zan !== '' && z.zan != null && !isNaN(+z.zan)){
+    m = '<span class="ir-m">目安'+Math.max(0, n - (+z.zan))+'</span>';
+  }
+  return '<div class="ir-v">依頼'+n+m+'</div>';
+}
 function _genryoHtml(ids){
   var day = _genryoDay(), h = '';
   ids.forEach(function(id){
@@ -1536,6 +1581,7 @@ function _extraSectionHtml(nm){
          + (active ? '<button class="ya-extra-del" onclick="rmExtraForStore(\''+eA(nm)+'\',\''+eA(p)+'\')" aria-label="削除">×</button>' : '')
          + '<div class="ya-rinji-badge">臨時</div>'
          + '<div class="ya-cell-p">'+eH(p)+'</div>'
+         + _iraiLbl(_iraiForExtra(nm, p), z)
          + (active ? '<button class="ya-extra-price" onclick="changeExtraPrice(\''+eA(nm)+'\',\''+eA(p)+'\')">価格 ▾</button>' : '')
          + '<div class="ya-cell-sales'+zc.salesCls+'">'+zc.salesLbl+'</div>'
          + '<div class="ya-cell-zan'+zc.zanCls+'">'+zc.zanLbl+'</div>'
@@ -1580,7 +1626,7 @@ function _extraViewHtml(yaIds){
       var raw = r.ex[p], n = parseInt(raw, 10);
       if(raw === undefined){ h += '<td><div class="nh-val zero">–</div></td>'; return; }
       if(!isNaN(n)) tot[p] += n;
-      h += '<td><div class="nh-val'+(n===0?' zero':'')+'">'+eH(raw)+'</div></td>';
+      h += '<td>'+_iraiLbl(_iraiForExtra(r.nm, p))+'<div class="nh-val'+(n===0?' zero':'')+'">'+eH(raw)+'</div></td>';
     });
     h += '</tr>';
   });
@@ -1693,7 +1739,7 @@ function _renderRouteUnsafe(){
         YAOKO_PRICES.forEach(function(p){
           var v = (state.data[nm] && state.data[nm].prices && state.data[nm].prices[p]);
           var nv = parseInt(v); if(isNaN(nv)) nv=0;
-          html += '<td><div class="nh-val'+(nv===0?' zero':'')+'">'+nv+'</div></td>';
+          html += '<td>'+_iraiLbl(_iraiForCol(nm, p))+'<div class="nh-val'+(nv===0?' zero':'')+'">'+nv+'</div></td>';
         });
         html += '</tr>';
       });
@@ -1719,6 +1765,7 @@ function _renderRouteUnsafe(){
           var zc = _zaikoCellView(nm, p, zanFor(nm, p));
           html += '<div class="ya-cell">'
                 + '<div class="ya-cell-p">'+eH(p)+'</div>'
+                + _iraiLbl(_iraiForCol(nm, p), zanFor(nm, p))
                 + '<div class="ya-cell-sales'+zc.salesCls+'">'+zc.salesLbl+'</div>'
                 + '<div class="ya-cell-zan'+zc.zanCls+'">'+zc.zanLbl+'</div>'
                 + '<input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="'+eA(v)+'" '+ro+' oninput="updPrice(\''+eA(nm)+'\',\''+eA(p)+'\',this.value)">'
