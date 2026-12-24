@@ -312,7 +312,7 @@ body.has-unsaved .toast{bottom:130px}
 <div class="unsaved-bar" id="unsavedBar" hidden><span class="unsaved-lbl" id="unsavedLbl">● 未保存</span><span id="unsavedAct"><button class="save-btn" onclick="doSave()">💾 保存する</button></span></div>
 <footer class="footer"><a href="https://sakae-garden.github.io/">🏠 ホームに戻る</a></footer>
 <script src="shared-stores.js"></script>
-<script src="/tougou/next/js/irai12.js?v=29b"></script>
+<script src="/tougou/next/js/irai12.js?v=29c"></script>
 <script src="irai-notice.js"></script>
 <script src="fetch-log.js"></script>
 <script src="nippo-api.js"></script>
@@ -1130,9 +1130,11 @@ function _genryoOf(nm, day){
 // 定番の列は年末の値段に読み替える（¥198 の列に258円・¥398 の列に498円。その店に臨時品目 ¥258／¥498 があればそちらに出す）。
 // 児玉バイパスの原料納品の商品（GENRYO_RULE）は前日納品なので1日前の画面に出す。編集モードは「目安＝依頼−残在庫」も出す
 // 2026-12-24 18:32 杉さん：依頼数を出すのは 258円・498円・598円・980円だけ（99円・298円・大袋・798円は出さない）。980円は列が無いので店ごとのお知らせ
-var IRAI_BUILD = 'irai-20261224b';
+var IRAI_BUILD = 'irai-20261224c';
 var IRAI_COL = { '¥198':258, '¥398':498, '¥598':598 };
-var IRAI_SHOW = { 258:1, 498:1, 598:1 };   // マスに出す値段（980円は _irai980Html）
+var IRAI_SHOW = { 258:1, 498:1, 598:1, 698:1 };   // マスに出す値段（980円は _irai980Html）
+// 列に一緒に出す値段：本庄中央の 12/30・31 は598円を 698円 で出す（中身・重さは598円と同じ。杉さん 2026-12-24 18:43）。¥598 の列に「依頼10（698円）」
+var IRAI_ALSO = { 598:698 };
 function _iraiPriceOfExtra(p){ var n = _priceNum(p); return (n === 350 || n === 360 || n === 380) ? 360 : n; }
 function _iraiNum(nm, price){
   var I = window.SG_IRAI12, st = null;
@@ -1147,12 +1149,25 @@ function _iraiNum(nm, price){
   st.it.forEach(function(it){ if(it.p === price) v += it.v[j] || 0; });
   return v;
 }
+// 列 p に一緒に出す値段（IRAI_ALSO）の依頼数。その店に臨時品目（¥698 など）があればそちらに出すので0
+function _iraiAlso(nm, p){
+  var a = IRAI_ALSO[IRAI_COL[p]];
+  if(!a || extrasOf(nm)['¥'+a] !== undefined) return 0;
+  return _iraiNum(nm, a);
+}
 // 定番の列 p（'¥198' など）の依頼数
 function _iraiForCol(nm, p){
   var price = IRAI_COL[p];
   if(!price) return 0;
-  if(price !== _priceNum(p) && extrasOf(nm)['¥'+price] !== undefined) return 0;   // 臨時品目の側に出す
-  return _iraiNum(nm, price);
+  var also = _iraiAlso(nm, p);
+  if(price !== _priceNum(p) && extrasOf(nm)['¥'+price] !== undefined) return also;   // 臨時品目の側に出す
+  return _iraiNum(nm, price) + also;
+}
+// 定番の列 p の依頼に添える値段（'698円' など）。一緒に出す値段が無ければ ''
+function _iraiColNote(nm, p){
+  var a = _iraiAlso(nm, p);
+  if(!(a > 0)) return '';
+  return IRAI_ALSO[IRAI_COL[p]] + '円' + (_iraiForCol(nm, p) > a ? a + 'を含む' : '');
 }
 // 臨時品目 p（'¥258' など）の依頼数
 function _iraiForExtra(nm, p){ var pr = _iraiPriceOfExtra(p); return IRAI_SHOW[pr] ? _iraiNum(nm, pr) : 0; }
@@ -1161,14 +1176,14 @@ function _irai980Html(nm){
   var n = _iraiNum(nm, 980);
   return n > 0 ? '<div class="ir-980">⚠ 980円 '+n+'パック（依頼）</div>' : '';
 }
-// 小さな表示。z（残在庫）があれば編集モードで「目安」
-function _iraiLbl(n, z){
+// 小さな表示。z（残在庫）があれば編集モードで「目安」。note（'698円' など）があれば数のあとに添える
+function _iraiLbl(n, z, note){
   if(!(n > 0)) return '';
   var m = '';
   if(state.mode === 'edit' && state.zaikoView === 'fresh' && z && z.zan !== '' && z.zan != null && !isNaN(+z.zan)){
     m = '<span class="ir-m">目安'+Math.max(0, n - (+z.zan))+'</span>';
   }
-  return '<div class="ir-v">依頼'+n+m+'</div>';
+  return '<div class="ir-v">依頼'+n+(note ? '（'+note+'）' : '')+m+'</div>';
 }
 function _genryoHtml(ids){
   var day = _genryoDay(), h = '';
@@ -1750,7 +1765,7 @@ function _renderRouteUnsafe(){
         YAOKO_PRICES.forEach(function(p){
           var v = (state.data[nm] && state.data[nm].prices && state.data[nm].prices[p]);
           var nv = parseInt(v); if(isNaN(nv)) nv=0;
-          html += '<td>'+_iraiLbl(_iraiForCol(nm, p))+'<div class="nh-val'+(nv===0?' zero':'')+'">'+nv+'</div></td>';
+          html += '<td>'+_iraiLbl(_iraiForCol(nm, p), null, _iraiColNote(nm, p))+'<div class="nh-val'+(nv===0?' zero':'')+'">'+nv+'</div></td>';
         });
         html += '</tr>';
         var i980 = _irai980Html(nm);
@@ -1778,7 +1793,7 @@ function _renderRouteUnsafe(){
           var zc = _zaikoCellView(nm, p, zanFor(nm, p));
           html += '<div class="ya-cell">'
                 + '<div class="ya-cell-p">'+eH(p)+'</div>'
-                + _iraiLbl(_iraiForCol(nm, p), zanFor(nm, p))
+                + _iraiLbl(_iraiForCol(nm, p), zanFor(nm, p), _iraiColNote(nm, p))
                 + '<div class="ya-cell-sales'+zc.salesCls+'">'+zc.salesLbl+'</div>'
                 + '<div class="ya-cell-zan'+zc.zanCls+'">'+zc.zanLbl+'</div>'
                 + '<input type="text" inputmode="numeric" pattern="[0-9]*" placeholder="0" value="'+eA(v)+'" '+ro+' oninput="updPrice(\''+eA(nm)+'\',\''+eA(p)+'\',this.value)">'
