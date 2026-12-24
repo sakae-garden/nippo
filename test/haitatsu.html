@@ -216,6 +216,9 @@ body.has-unsaved .toast{bottom:130px}
 .ya-tbl tr.total-row{background:var(--green-bg);border-top:2px solid #66bb6a}
 .ya-tbl tr.total-row td:first-child{color:var(--green);font-weight:700}
 .ya-tbl tr:last-child td{border-bottom:none}
+/* 980円の依頼（定番の表に列が無いのでお知らせで出す。2026-12-24 18:32） */
+.ir-980{background:#fff3e0;border:2px solid #e65100;color:#bf360c;font-weight:800;font-size:13px;border-radius:6px;padding:4px 8px;margin:4px 0;text-align:left;white-space:normal}
+.ya-tbl tr.ir-980r td{padding:2px 4px;border-top:none}
 /* 年末の店舗依頼数（2026-12-24）。数字の上に小さく */
 .ir-v{font-size:10px;font-weight:700;color:#6a4fb3;line-height:1.1;white-space:nowrap;font-family:'Inter','Noto Sans JP',sans-serif}
 .ir-v .ir-m{color:#1565c0;margin-left:3px}
@@ -326,7 +329,7 @@ body.has-unsaved .toast{bottom:130px}
 <div class="unsaved-bar" id="unsavedBar" hidden><span class="unsaved-lbl" id="unsavedLbl">● 未保存</span><span id="unsavedAct"><button class="save-btn" onclick="doSave()">💾 保存する</button></span></div>
 <footer class="footer"><a href="https://sakae-garden.github.io/">🏠 ホームに戻る</a></footer>
 <script src="shared-stores.js"></script>
-<script src="/tougou/next/js/irai12.js?v=29"></script>
+<script src="/tougou/next/js/irai12.js?v=29b"></script>
 <script src="irai-notice.js"></script>
 <script src="fetch-log.js"></script>
 <script src="nippo-api.js"></script>
@@ -1089,13 +1092,14 @@ var GENRYO_ZENJITSU = { 'ヤオコー児玉バイパス店': 1 };
 // 児玉バイパスは前日納品なので、12/25 の数を 12/24 の朝に持っていく（12/25 からは 498円。杉さん 2026-12-23 22:41）。計画を変えたらここを直す
 var GENRYO_PLAN = {
   'ヤオコー児玉バイパス店': {
-    '2026-12-25': { '498':20, '598':5 },
-    '2026-12-26': { '498':30, '598':5 },
-    '2026-12-27': { '498':30, '598':5 },
-    '2026-12-28': { '498':40, '598':10, '980':5 },
-    '2026-12-29': { '498':40, '598':10, '980':5 },
-    '2026-12-30': { '498':60, '598':10, '980':5 },
-    '2026-12-31': { '498':60, '598':10, '980':5 }
+    // 598円は無くなった（杉さん 2026-12-24 18:32。確定版29の直し）
+    '2026-12-25': { '498':20 },
+    '2026-12-26': { '498':30 },
+    '2026-12-27': { '498':30 },
+    '2026-12-28': { '498':40, '980':5 },
+    '2026-12-29': { '498':40, '980':5 },
+    '2026-12-30': { '498':60, '980':5 },
+    '2026-12-31': { '498':60, '980':5 }
   },
   'ヤオコー坂戸千代田店': {
     '2026-12-30': { '798':10 },
@@ -1142,8 +1146,10 @@ function _genryoOf(nm, day){
 // 依頼数は /tougou/next/js/irai12.js（12月の見込みと実績 dec12 と同じ1か所。読めなければ何も出さない）。日は原料納品と同じ（12時から明日の朝の分）。
 // 定番の列は年末の値段に読み替える（¥198 の列に258円・¥398 の列に498円。その店に臨時品目 ¥258／¥498 があればそちらに出す）。
 // 児玉バイパスの原料納品の商品（GENRYO_RULE）は前日納品なので1日前の画面に出す。編集モードは「目安＝依頼−残在庫」も出す
-var IRAI_BUILD = 'irai-20261224';
-var IRAI_COL = { '¥99':99, '¥198':258, '¥398':498, '¥598':598 };
+// 2026-12-24 18:32 杉さん：依頼数を出すのは 258円・498円・598円・980円だけ（99円・298円・大袋・798円は出さない）。980円は列が無いので店ごとのお知らせ
+var IRAI_BUILD = 'irai-20261224b';
+var IRAI_COL = { '¥198':258, '¥398':498, '¥598':598 };
+var IRAI_SHOW = { 258:1, 498:1, 598:1 };   // マスに出す値段（980円は _irai980Html）
 function _iraiPriceOfExtra(p){ var n = _priceNum(p); return (n === 350 || n === 360 || n === 380) ? 360 : n; }
 function _iraiNum(nm, price){
   var I = window.SG_IRAI12, st = null;
@@ -1166,7 +1172,12 @@ function _iraiForCol(nm, p){
   return _iraiNum(nm, price);
 }
 // 臨時品目 p（'¥258' など）の依頼数
-function _iraiForExtra(nm, p){ return _iraiNum(nm, _iraiPriceOfExtra(p)); }
+function _iraiForExtra(nm, p){ var pr = _iraiPriceOfExtra(p); return IRAI_SHOW[pr] ? _iraiNum(nm, pr) : 0; }
+// 980円の依頼のお知らせ（児玉バイパスは前日納品なので1日前の画面に出る）。無ければ ''
+function _irai980Html(nm){
+  var n = _iraiNum(nm, 980);
+  return n > 0 ? '<div class="ir-980">⚠ 980円 '+n+'パック（依頼）</div>' : '';
+}
 // 小さな表示。z（残在庫）があれば編集モードで「目安」
 function _iraiLbl(n, z){
   if(!(n > 0)) return '';
@@ -1759,6 +1770,8 @@ function _renderRouteUnsafe(){
           html += '<td>'+_iraiLbl(_iraiForCol(nm, p))+'<div class="nh-val'+(nv===0?' zero':'')+'">'+nv+'</div></td>';
         });
         html += '</tr>';
+        var i980 = _irai980Html(nm);
+        if(i980) html += '<tr class="ir-980r"><td colspan="'+(YAOKO_PRICES.length+1)+'">'+i980+'</td></tr>';
       });
       // 合計行
       html += '<tr class="total-row"><td>合計</td>';
@@ -1776,7 +1789,7 @@ function _renderRouteUnsafe(){
       ya.forEach(function(id){
         var d = STORE_DEFS[id], nm=d.name;
         var sub = storeSubtotal(nm);
-        html += '<div class="ya-card"><div class="ya-hdr"><span class="ya-icon">'+d.icon+'</span><span class="ya-name">'+eH(nm)+'</span><span class="ya-stotal" id="st_'+esc(nm)+'">合計 '+sub+'個</span></div><div class="ya-body">';
+        html += '<div class="ya-card"><div class="ya-hdr"><span class="ya-icon">'+d.icon+'</span><span class="ya-name">'+eH(nm)+'</span><span class="ya-stotal" id="st_'+esc(nm)+'">合計 '+sub+'個</span></div>'+_irai980Html(nm)+'<div class="ya-body">';
         YAOKO_PRICES.forEach(function(p){
           var v = (state.data[nm] && state.data[nm].prices && state.data[nm].prices[p]) || '';
           var zc = _zaikoCellView(nm, p, zanFor(nm, p));
