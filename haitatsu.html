@@ -90,6 +90,8 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .ya-extra-body{border-top:none!important}
 .ya-extra-body .ya-cell{position:relative;border-right-color:#ede0bd;padding-top:8px}
 .ya-extra-body .ya-cell-p{color:#8a6a1c}
+.nd-ima{display:block;font-size:10px;font-weight:600;color:#b45309;letter-spacing:0;white-space:nowrap}
+.nd-warn{margin:8px 0;padding:10px 12px;border-radius:10px;background:#fef2f2;border:2px solid #dc2626;color:#991b1b;font-weight:700;font-size:14px;line-height:1.5}
 .ya-extra-body .ya-cell input{border-color:#e0c97f;color:#8a6a1c}
 .ya-extra-body .ya-cell input:focus{border-color:#a1791f}
 .ya-rinji-badge{font-size:9px;font-weight:700;color:#a1791f;background:#fdf3d8;border-radius:3px;padding:1px 5px;line-height:1.3;letter-spacing:.04em}
@@ -341,6 +343,41 @@ var YAOKO_PRICES = ['¥99','¥198','¥398','¥598'];
 // スナップショットURL(/test/)で環境を判定してキーを分ける。本番のキー名は従来のまま。
 var IS_TEST_ENV = String(SNAPSHOT_URL).indexOf('/test/') > -1;
 function lsKey(base){ return base + (IS_TEST_ENV ? '_test' : ''); }
+// ---- 値段の読み替え（2026-12-25 第2段）----
+// 残在庫の応答（getYaokoZaiko）の nedan＝{ima:[{product,store,from,price}], unmapped:[{store,price}]}。
+// 見出しを「198円（今は258円）」にする（保存の列 B〜E は値段のまま）。表が無い・古い応答なら今の見出しのまま。
+// 定番4商品にまとまる値段（258円など）は、古い応答（スナップショット等）で extras に来ても出さない（二重に見せない）。
+var NEDAN_BUILD = 'nedan-20261225';
+var NEDAN_STD_ALIAS = {258:198, 238:198, 178:198, 188:198, 189:198, 158:198, 498:398, 698:598};  // GAS/Cloud Run の既定の表のうち定番4商品にまとまる値段
+var _nedan = (function(){ try { var j = JSON.parse(localStorage.getItem(lsKey('nedan_v1')) || 'null'); return { ima: (j && j.ima) || [], unmapped: [] }; } catch(e){ return { ima: [], unmapped: [] }; } })();
+function _nedanSet(n){
+  if(!n || typeof n !== 'object') return;
+  _nedan = { ima: Array.isArray(n.ima) ? n.ima : [], unmapped: Array.isArray(n.unmapped) ? n.unmapped : [] };
+  try { localStorage.setItem(lsKey('nedan_v1'), JSON.stringify({ ima: _nedan.ima })); } catch(e){}
+}
+function _nedanImaOf(p){   // '¥198' → 今の値段 258（同じなら 0）。全店の行だけ見る
+  var n = parseInt(String(p).replace(/[^0-9]/g,''),10) || 0, best = null;
+  _nedan.ima.forEach(function(r){
+    if(!r || String(r.product) !== String(n) || r.store) return;
+    if(r.from && String(r.from) > todayStr) return;
+    if(!best || String(r.from || '') >= String(best.from || '')) best = r;
+  });
+  return (best && best.price && best.price !== n) ? best.price : 0;
+}
+function priceHeadHtml(p){
+  var ima = _nedanImaOf(p);
+  return ima ? eH((parseInt(String(p).replace(/[^0-9]/g,''),10)||0) + '円') + '<span class="nd-ima">（今は' + ima + '円）</span>' : eH(p);
+}
+function _nedanFoldsToStd(p){
+  var n = parseInt(String(p).replace(/[^0-9]/g,''),10) || 0;
+  if(NEDAN_STD_ALIAS[n]) return true;
+  return _nedan.ima.some(function(r){ return r && r.price === n && String(r.product) !== String(n) && YAOKO_PRICES.indexOf('¥' + r.product) > -1; });
+}
+function _nedanUnmappedHtml(){
+  if(!_nedan.unmapped.length) return '';
+  var t = _nedan.unmapped.map(function(u){ return u.price + '円（' + String(u.store || '').replace('ヤオコー','').replace(/店$/,'') + '）'; }).join('、');
+  return '<div class="nd-warn">⚠️ 未登録の値段：' + eH(t) + ' →『値段の読み替え』タブに1行足してください</div>';
+}
 // 【2026-10-29】見ていた経路（小川・籠原・坂戸）を、配達商品情報と日報入力の間で引き継ぐ（杉さん要望）。
 // 優先順：URLの ?route=経路ID → この端末で最後に見た経路 → 一番左。経路はIDで覚える（並び・ラベルが変わってもずれない）。
 var LS_LAST_ROUTE = lsKey('last_route_v1');
@@ -1709,6 +1746,7 @@ function _renderRouteUnsafe(){
   var html = '';
   // 農林公園の休みの当日は、閲覧・編集とも一番上に赤い帯（スクロールしても見える）
   html += _nourinBandHtml();
+  html += _nedanUnmappedHtml();   // 値段の読み替え表に無い値段（2026-12-25）
   // 原料納品の重さ（閲覧＝この経路の店・編集＝全経路）。数が無い日は出ない
   html += _genryoHtml(state.mode==='view' ? routeYaokoIds(state.route) : _genryoAllIds());
   // 全経路共通の連絡事項（閲覧モードの最上段。空なら出さない）
@@ -1732,7 +1770,7 @@ function _renderRouteUnsafe(){
     html += '<div class="all-total"><div class="all-total-ttl">📦 全ルート ヤオコー納品数 総合計</div><div class="all-total-grid">';
     YAOKO_PRICES.forEach(function(p){
       var v = priceTotalAllRoutes(p);
-      html += '<div class="all-total-cell"><div class="at-p">'+eH(p)+'</div><div class="at-v" id="at_'+esc(p)+'">'+v+'</div></div>';
+      html += '<div class="all-total-cell"><div class="at-p">'+priceHeadHtml(p)+'</div><div class="at-v" id="at_'+esc(p)+'">'+v+'</div></div>';
     });
     html += '</div>';
     html += _extraTotalRowsHtml(extraTotalsAllRoutes(), 'axt_');
@@ -1742,7 +1780,7 @@ function _renderRouteUnsafe(){
     html += '<div class="route-total"><div class="route-total-ttl">🎯 '+eH(_rlabel)+' ヤオコー納品数 合計</div><div class="route-total-grid">';
     YAOKO_PRICES.forEach(function(p){
       var rv = priceTotalForRoute(state.route, p);
-      html += '<div class="route-total-cell"><div class="rt-p">'+eH(p)+'</div><div class="rt-v" id="rt_'+esc(p)+'">'+rv+'</div></div>';
+      html += '<div class="route-total-cell"><div class="rt-p">'+priceHeadHtml(p)+'</div><div class="rt-v" id="rt_'+esc(p)+'">'+rv+'</div></div>';
     });
     html += '</div>';
     html += _extraTotalRowsHtml(extraTotalsForRoute(state.route), 'rxt_');
@@ -1757,7 +1795,7 @@ function _renderRouteUnsafe(){
       // 閲覧モード：統合表（納品数のみ・残在庫は編集モードで参照）
       html += '<div class="sec-lbl">🏪 ヤオコー 納品数</div>';
       html += '<div class="ya-tbl-wrap"><table class="ya-tbl"><thead><tr><th>店舗</th>';
-      YAOKO_PRICES.forEach(function(p){ html+='<th>'+eH(p)+'</th>'; });
+      YAOKO_PRICES.forEach(function(p){ html+='<th>'+priceHeadHtml(p)+'</th>'; });
       html += '</tr></thead><tbody>';
       ya.forEach(function(id){
         var d = STORE_DEFS[id], nm=d.name;
@@ -1792,7 +1830,7 @@ function _renderRouteUnsafe(){
           var v = (state.data[nm] && state.data[nm].prices && state.data[nm].prices[p]) || '';
           var zc = _zaikoCellView(nm, p, zanFor(nm, p));
           html += '<div class="ya-cell">'
-                + '<div class="ya-cell-p">'+eH(p)+'</div>'
+                + '<div class="ya-cell-p">'+priceHeadHtml(p)+'</div>'
                 + _iraiLbl(_iraiForCol(nm, p), zanFor(nm, p), _iraiColNote(nm, p))
                 + '<div class="ya-cell-sales'+zc.salesCls+'">'+zc.salesLbl+'</div>'
                 + '<div class="ya-cell-zan'+zc.zanCls+'">'+zc.zanLbl+'</div>'
@@ -2674,10 +2712,21 @@ function _applyZaiko(items, dataDate, extras, source, snapGenAt, uriage, esm){
   }
   _commitZaiko();
 }
+// 定番4商品にまとまる値段（258円など）の extras は出さない（新しい応答は items に足して extras から外している。古い応答・スナップショット対策）
+function _nedanDropFolded(ex){
+  var out = {};
+  Object.keys(ex || {}).forEach(function(sn){
+    var o = {}, any = false;
+    Object.keys(ex[sn] || {}).forEach(function(p){ if(_nedanFoldsToStd(p)) return; o[p] = ex[sn][p]; any = true; });
+    if(any) out[sn] = o;
+  });
+  return out;
+}
 function _commitZaiko(){
   clearTimeout(_zaikoHoldT); _zaikoHoldT = null;
   var merged = _mergeZaikoSources();
   if(!merged) return;
+  merged.extras = _nedanDropFolded(merged.extras);
   // ハイライトは「マージ後の値の変化」で判定する。逆行はマージで吸収されて値が動かないので光らない。
   // 取得中から最新になったとき（前の数字を出していない）は光らせない。
   var prevShown = (state.zaikoView === 'fresh');
@@ -2805,6 +2854,7 @@ var _zaikoFetch = makeLatestFetcher({
   },
   onData: function(res){
     _zaikoFirstTry = false;
+    _nedanSet(res.nedan);   // 値段の読み替え（古い応答には無い→前のまま）
     _applyZaiko(res.items, res.actualDate || res.date || todayStr, res.extras || {}, 'gas', null, res.uriage, res.esm);
   },
   onFail: function(){
