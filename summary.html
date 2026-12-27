@@ -116,6 +116,7 @@ body{font-family:'Noto Sans JP',sans-serif;background:#e8e0d0;min-height:100vh;p
 <script src="shared-stores.js"></script>
 <script src="fetch-log.js"></script>
 <script src="nippo-api.js"></script>
+<script src="/tougou/next/js/sg_nedan.js?v=2"></script><!-- 値段の読み替え（統合アプリの dec12・pack と同じファイル。読めなければ今までどおり値段ごと。2026-12-27 指示 20261227-1915 案A） -->
 <script>
 var API_URL='https://script.google.com/macros/s/AKfycbxGqsjIbO9PDjUpf2EWRD8AkVvYc7V77OJrh7h_PZCqtuV4aUL7NYz83VsNc5lY6sXONw/exec';
 // スナップショット配信URL（GCS+CORS+publicRead）。
@@ -342,6 +343,7 @@ function pickDate(d){
 function _applyAllData(data, preserveDate){
   CACHED = data.allData||{};
   _loadChokuHist();   // 直売所の引き継ぎ用に14日より前を1回だけ読む（裏で。届いたら描き直す）
+  _loadNedan();       // 値段の読み替え表（Cloud Run getYaokoZaiko の nedan）を1回だけ読む（裏で。届いて変わったら描き直す）
   document.getElementById('loading').style.display='none';
   var sel=document.getElementById('dateSelect');
   // ユーザーが手動で日付を選んだ時のみ選択を維持。未選択(自動)なら最新日(=当日があれば当日)を選ぶ。
@@ -826,6 +828,21 @@ function _loadChokuHist(){
     .catch(function(){});
 }
 
+// 値段の読み替え表を Cloud Run getYaokoZaiko（今日）の nedan から1回だけ読む（2026-12-27 案A）。届くまでは前に読めた表（dec12・pack と共有）→既定の表
+var _nedanAsked=false;
+function _loadNedan(){
+  if(_nedanAsked || !window.SG_NEDAN) return; _nedanAsked=true;
+  var b='';
+  try{ b=(typeof NIPPO_API_BASE!=='undefined' && NIPPO_API_BASE[location.pathname.indexOf('/test/')>-1?'test':'prod'])||''; }catch(e){}
+  if(!b || typeof fetch!=='function') return;
+  SG_NEDAN.on(function(){ var d=document.getElementById('dateSelect').value; if(d && CACHED && CACHED[d] && VIEW==='fresh') render(d, CACHED[d]); });
+  fetch(b.replace(/\/$/,'')+'/api',{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+        body:JSON.stringify({action:'getYaokoZaiko',params:{date:fmtTodayLocal()}}),credentials:'omit',cache:'no-store'})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if(j && j.success) SG_NEDAN.update(j); })
+    .catch(function(){});
+}
+
 function eId(s){return String(s).split('').map(function(c){var cc=c.charCodeAt(0);return (cc<128&&/[a-zA-Z0-9]/.test(c))?c:'x'+cc.toString(16);}).join('');}
 function eA(s){return String(s||'').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function eH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -914,6 +931,7 @@ function renderInvTable(store,secs,isY,items,date){
   html+=isY?'<th>陳列数</th>':'<th>納品数</th>';
   if(isY) html+='<th>蘇生庫</th>';
   html+='<th>店頭在庫</th><th>販売数</th><th>残在庫</th></tr></thead><tbody>';
+  var rows=[];   // 行を集めてから描く（ヤオコーは下で商品ごとにまとめる）
 
   prices.forEach(function(p){
     // yaoko: 1列目=陳列数(新形式優先・旧S+A+B+C fallback) / choku: 1列目=納品数のみ
@@ -923,7 +941,6 @@ function renderInvTable(store,secs,isY,items,date){
     var tenpo=isY?(c+sv+(getRaw(secs.nebiki,p)||0)):(chin[p]||0);
     var carriedHere=false;
     if(inv){ tenpo=inv.tenpo[p]||0; carriedHere=(inv.carried[p]||0)>0; if(carriedHere) anyCarried=true; }
-    tc+=c;ts+=sv;tt+=tenpo;
 
     // items から「販売数_¥99」等のラベルを直接検索
     var salesVal='';
@@ -936,16 +953,7 @@ function renderInvTable(store,secs,isY,items,date){
     }
 
     var zan=salesVal!==''?Math.max(tenpo-(parseInt(salesVal)||0),0):'';
-    if(salesVal!==''){hasAnySales=true;totalZan+=zan;totalSales+=parseInt(salesVal)||0;}
-    else totalZan+=tenpo;
-
-    html+='<tr>';
-    if(showPrice) html+='<td>'+eH(p)+'</td>';
-    html+='<td><span class="iv iv-chin">'+c+'</span></td>';
-    if(isY) html+='<td><span class="iv iv-sosei">'+sv+'</span></td>';
-    html+='<td><span class="iv iv-tenpo">'+tenpo+'</span>'+(carriedHere?CARRY_MARK:'')+'</td>';
-    html+='<td><span class="iv iv-sales">'+eH(salesVal!==''?salesVal:'-')+'</span></td>';
-    html+='<td><span class="iv iv-zan">'+(zan===''?'-':zan)+'</span></td></tr>';
+    rows.push({p:p,rin:false,c:c,sv:sv,tenpo:tenpo,salesVal:salesVal,zan:zan,carried:carriedHere});
   });
 
   // 追加商品行（ヤオコー・直売所の両方に対応）
@@ -964,7 +972,6 @@ function renderInvTable(store,secs,isY,items,date){
     }
     var carriedX=false;
     if(inv){ tenpo=inv.tenpo['臨#'+p]||0; carriedX=(inv.carried['臨#'+p]||0)>0; if(carriedX) anyCarried=true; }
-    tc+=c; ts+=sv; tt+=tenpo;
 
     var salesVal='';
     if(items){
@@ -980,15 +987,50 @@ function renderInvTable(store,secs,isY,items,date){
     // 「0件」として扱う（そもそも使っていない店舗はこの行に来ない）。
     if(salesVal==='') salesVal='0';
     var zan = Math.max(tenpo-(parseInt(salesVal)||0),0);
-    hasAnySales=true; totalZan+=zan; totalSales+=parseInt(salesVal)||0;
+    rows.push({p:p,rin:true,c:c,sv:sv,tenpo:tenpo,salesVal:salesVal,zan:zan,carried:carriedX});
+  });
 
-    html+='<tr class="iv-extra">';
-    if(showPrice) html+='<td>➕'+eH(p)+'</td>';
-    html+='<td><span class="iv iv-chin">'+c+'</span></td>';
-    if(isY) html+='<td><span class="iv iv-sosei">'+sv+'</span></td>';
-    html+='<td><span class="iv iv-tenpo">'+tenpo+'</span>'+(carriedX?CARRY_MARK:'')+'</td>';
-    html+='<td><span class="iv iv-sales">'+eH(salesVal)+'</span></td>';
-    html+='<td><span class="iv iv-zan">'+zan+'</span></td></tr>';
+  // ヤオコー：値段の読み替え（案A 2026-12-27）。¥198・➕¥258・➕¥238 など同じ商品（99・198・398・598円）の行を
+  // 「198円（今は238円）」の1行にまとめ、陳列数・蘇生庫・店頭在庫・販売数を足す。残在庫は Cloud Run と同じく 店頭在庫の合計−販売数の合計（0未満は0）。
+  // 下に値段ごとの販売数を小さく出す（金額は出さない）。表に無い臨#の販売数で198/258で割り切れるもの（まとめ計上）は198円の商品に袋数で。
+  // 表に無い値段は今までどおり値段ごとの行のまま（商品の数には入れない）で注意を出す。298円・大袋などは今までどおり値段ごと
+  var NE=isY?window.SG_NEDAN:null, unm=[];
+  if(NE){
+    var grp={}, order=[], rest=[];
+    rows.forEach(function(r){
+      var pr=parseInt(String(r.p).replace(/[^\d]/g,''),10), sNum=parseInt(r.salesVal)||0;
+      var rd=NE.read(sn,pr,r.rin,false), k=rd.k, mul=1, matome=false;
+      if(k==null && r.rin){ var rs=NE.read(sn,pr,true,true); if(rs.k && sNum){ k=rs.k; mul=rs.mul; matome=true; } }
+      if(k==null && r.rin && (r.tenpo||sNum)) unm.push(r.p);
+      if(k==null || ['99','198','398','598'].indexOf(k)<0){ rest.push(r); return; }
+      if(!grp[k]){ grp[k]={k:k,c:0,sv:0,tenpo:0,sales:0,has:false,carried:false,parts:[]}; order.push(k); }
+      var g=grp[k];
+      if(!matome){ g.c+=r.c; g.sv+=r.sv; g.tenpo+=r.tenpo; }
+      if(r.salesVal!==''){ g.has=true; g.sales+=sNum*mul; }
+      g.carried=g.carried||r.carried;
+      if(r.salesVal!=='' && (sNum || !matome)) g.parts.push(matome? pr+'円×'+sNum+'（'+(sNum*mul)+'袋）' : pr+'円 '+sNum);
+    });
+    var out=[];
+    order.forEach(function(k){ var g=grp[k];
+      out.push({label:NE.label(k,date||fmtTodayLocal()), sub:g.parts.length>1||(g.parts[0]&&g.parts[0].indexOf(k+'円 ')!==0)?g.parts.join('・'):'',
+        c:g.c, sv:g.sv, tenpo:g.tenpo, salesVal:g.has?String(g.sales):'', zan:g.has?Math.max(g.tenpo-g.sales,0):'', carried:g.carried}); });
+    rest.forEach(function(r){ out.push(r); });
+    rows=out;
+  }
+
+  rows.forEach(function(r){
+    tc+=r.c; ts+=r.sv; tt+=r.tenpo;
+    if(r.salesVal!==''){ hasAnySales=true; totalZan+=r.zan; totalSales+=parseInt(r.salesVal)||0; }
+    else totalZan+=r.tenpo;
+    html+=r.rin?'<tr class="iv-extra">':'<tr>';
+    if(showPrice) html+= r.label!=null
+      ? '<td>'+eH(r.label)+(r.sub?'<div style="font-size:10px;color:#888;font-weight:400;white-space:normal;line-height:1.3">'+eH(r.sub)+'</div>':'')+'</td>'
+      : '<td>'+(r.rin?'➕':'')+eH(r.p)+'</td>';
+    html+='<td><span class="iv iv-chin">'+r.c+'</span></td>';
+    if(isY) html+='<td><span class="iv iv-sosei">'+r.sv+'</span></td>';
+    html+='<td><span class="iv iv-tenpo">'+r.tenpo+'</span>'+(r.carried?CARRY_MARK:'')+'</td>';
+    html+='<td><span class="iv iv-sales">'+eH(r.salesVal!==''?r.salesVal:'-')+'</span></td>';
+    html+='<td><span class="iv iv-zan">'+(r.zan===''?'-':r.zan)+'</span></td></tr>';
   });
 
   // 合計行
@@ -1001,6 +1043,7 @@ function renderInvTable(store,secs,isY,items,date){
   html+='<td><span class="iv iv-zan">'+(hasAnySales?String(totalZan):'-')+'</span></td></tr>';
 
   html+='</tbody></table></div>';
+  if(unm.length) html+='<div class="ts-row" style="color:#c62828">読み替え表に無い値段（商品の数には入れていません）：'+unm.map(function(x){return '➕'+eH(x);}).join('・')+'</div>';
   if(anyCarried) html+='<div class="ts-row" style="color:#8d6e63">↩ 前日在庫の入力が無いので、前の日の残在庫（持ち帰りを引いた数）を引き継いでいます</div>';
   return html;
 }
