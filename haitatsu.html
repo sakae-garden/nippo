@@ -21,6 +21,16 @@ body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);min-height:100vh
 .hdr-top h1{font-size:17px;letter-spacing:.06em;font-weight:700}
 .mode-btn{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:18px;padding:6px 14px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .mode-btn.edit{background:#fff;color:var(--ink);border-color:#fff}
+/* ヤオコー全体（全経路）の納品数。閲覧・編集とも画面の一番上に小さく（2026-12-27） */
+.ya-all{display:flex;align-items:center;gap:6px;margin:0 0 8px;padding:5px 8px;background:rgba(255,255,255,.1);border-radius:8px}
+.ya-all[hidden]{display:none}
+.ya-all-t{flex:none;font-size:11px;font-weight:700;line-height:1.25;color:rgba(255,255,255,.8)}
+.ya-all-g{flex:1;min-width:0;display:grid;grid-template-columns:repeat(4,1fr);gap:3px 4px}
+.ya-all-c{text-align:center;line-height:1.15;white-space:nowrap}
+.ya-all-p{font-size:10px;color:rgba(255,255,255,.7)}
+.ya-all-p span{font-size:9px;font-weight:700;color:#ffcc80;margin-left:2px}
+.ya-all-v{font-size:16px;font-weight:700;color:#fff;font-family:'Inter','Noto Sans JP',sans-serif}
+.ya-all-c.xt .ya-all-p,.ya-all-c.xt .ya-all-v{color:#ffe08a}
 .hdr-date{font-size:12px;color:rgba(255,255,255,.7);margin-bottom:10px;letter-spacing:.02em}
 .route-tabs{display:flex;gap:6px;padding-bottom:12px}
 .rtab{flex:1;padding:8px 4px;background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);border:none;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;border-radius:8px;transition:all .15s}
@@ -240,7 +250,6 @@ body.has-unsaved .toast{bottom:130px}
 .xv-wrap .nh-val.zero{color:#d8cfb5}
 .xv-wrap .ya-tbl tr.total-row{background:#fbf3dc;border-top:2px solid #e0c97f}
 .xv-wrap .ya-tbl tr.total-row td:first-child{color:#8a6a1c}
-/* 全ルート総合計（編集モード最上段） */
 /* 今日の売上（エスマルシェの販売数×単価）。編集モードの最上段。エスマルシェと一致すれば最新 */
 .uriage{background:#fff;border:1px solid var(--border);border-left:4px solid var(--green);border-radius:10px;padding:10px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
 .uriage-main{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
@@ -250,13 +259,6 @@ body.has-unsaved .toast{bottom:130px}
 .uriage-sub b{font-size:16px;color:var(--ink);font-family:'Inter','Noto Sans JP',sans-serif}
 .uriage-note{font-size:11px;color:var(--sub);margin-top:4px}
 .uriage-upd{white-space:nowrap;font-size:11px;font-weight:400;color:var(--sub);margin-left:6px;font-family:'Noto Sans JP',sans-serif}
-.all-total{background:#fff;border:1px solid var(--border);border-left:4px solid var(--green);border-radius:10px;padding:12px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
-.all-total-ttl{font-size:11px;font-weight:700;color:var(--green);letter-spacing:.08em;margin-bottom:8px}
-.all-total-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.all-total-cell{text-align:center;background:var(--green-bg);border-radius:8px;padding:8px 4px}
-.all-total-cell .at-p{font-size:14px;color:var(--green);font-weight:700;margin-bottom:2px;font-family:'Inter','Noto Sans JP',sans-serif}
-.all-total-cell .at-v{font-size:20px;color:var(--green);font-weight:700;font-family:'Inter','Noto Sans JP',sans-serif;line-height:1.1}
-.all-total-cell .at-u{font-size:10px;color:#888;margin-left:2px}
 
 /* 商品別合計に足す臨時品目の行（全ルート総合計／経路別合計 共通）。
    既存の商品別合計グリッドの下に別枠で置き、アンバー地で定番外だと分かるようにする。 */
@@ -302,6 +304,7 @@ body.has-unsaved .toast{bottom:130px}
     <h1>📦 配達商品情報</h1>
     <button class="mode-btn" id="modeBtn" onclick="toggleMode()">✏️ 編集モード</button>
   </div>
+  <div class="ya-all" id="yaAll" hidden></div>
   <div class="hdr-date" id="hDate"></div>
   <!-- 経路タブは shared-stores.js の ROUTES から描画する（renderRouteTabs）。
        ラベルをここにベタ書きすると ROUTE_VERSION 切替で不整合になるので禁止。 -->
@@ -414,7 +417,7 @@ function _initialRouteIdx(){
 // 【2026-09-29】保存と送信の記録（GAS の「保存送信ログ」シート）に付ける端末IDと画面の版。
 // 端末IDはこの端末で一度だけ作るランダムな値（index.html と同じキーを共有＝同じ端末は同じID）。
 // 氏名・電話番号などは入れない。localStorage が使えない端末では画面を開くたびに変わる。
-var PAGE_BUILD = 'route-memo-20261203';   // 画面を変えて出すときに更新する（記録の「画面の版」）
+var PAGE_BUILD = 'yaoko-all-top-20261227';   // 画面を変えて出すときに更新する（記録の「画面の版」）
 var LS_DEVICE_ID = lsKey('device_id_v1');
 var _deviceIdMemo = '';
 function _deviceId(){
@@ -999,11 +1002,13 @@ function updateAllRoutesTotal(){
     var el = document.getElementById('at_'+esc(p));
     if(el) el.textContent = priceTotalAllRoutes(p);
   });
-  // 臨時品目行（存在する行の数値だけ差し替える。行の増減は renderRoute 側で行う）
+  // 臨時品目。初めて数が入った値段（行がまだ無い）は、上の合計を描き直して行を足す
+  var add = false;
   extraTotalsAllRoutes().forEach(function(e){
     var el = document.getElementById('axt_'+esc(e.price));
-    if(el) el.textContent = e.total;
+    if(el) el.textContent = e.total; else add = true;
   });
+  if(add) _renderYaAll();
 }
 function updateRouteTotal(){
   YAOKO_PRICES.forEach(function(p){
@@ -1476,6 +1481,23 @@ function goNippoInput(a){
   return true;
 }
 // 経路タブを ROUTES から描画（本数・ラベルとも ROUTE_VERSION に追随する）
+// ヤオコー全体（全経路）の納品数を画面の一番上に小さく出す（閲覧・編集共通。2026-12-27 杉さん要望）
+// 最新が確定していない間（取得中・失敗）は出さない。編集中は updateAllRoutesTotal が at_/axt_ の数字だけ差し替える
+function _renderYaAll(){
+  var el = document.getElementById('yaAll');
+  if(!el) return;
+  if(state.view !== 'fresh'){ el.hidden = true; el.innerHTML = ''; return; }
+  var h = '<div class="ya-all-t">ヤオコー<br>全体</div><div class="ya-all-g">';
+  YAOKO_PRICES.forEach(function(p){
+    var ima = _nedanImaOf(p);
+    h += '<div class="ya-all-c"><div class="ya-all-p">'+eH(p)+(ima ? '<span>今'+ima+'円</span>' : '')+'</div><div class="ya-all-v" id="at_'+esc(p)+'">'+priceTotalAllRoutes(p)+'</div></div>';
+  });
+  extraTotalsAllRoutes().forEach(function(e){
+    h += '<div class="ya-all-c xt"><div class="ya-all-p">'+eH(extraTotalLabel(e.price))+'</div><div class="ya-all-v" id="axt_'+esc(e.price)+'">'+e.total+'</div></div>';
+  });
+  el.innerHTML = h + '</div>';
+  el.hidden = false;
+}
 function renderRouteTabs(){
   var el=document.getElementById('routeTabs');
   if(!el || typeof ROUTES==='undefined') return;
@@ -1593,6 +1615,8 @@ function fmtLastUpdated(ts){
 }
 
 function renderRoute(){
+  try { _renderYaAll(); }
+  catch(e){ var ya = document.getElementById('yaAll'); if(ya){ ya.hidden = true; ya.innerHTML = ''; } }   // 上の合計が出せなくても本体は出す
   try { _renderRouteUnsafe(); }
   catch(e){
     // 描画失敗時はエラー画面 + 再読込ボタンを表示（「読み込み中」で固まらないように）
@@ -1762,20 +1786,12 @@ function _renderRouteUnsafe(){
     html += '<div class="last-upd none">⚠️ <span>未入力</span></div>';
   }
 
-  // 編集モード：最上段に「全ルート総合計」＋直下に「この経路合計」（入力ミス検算用・案B上下2段）
+  // 編集モード：「この経路合計」（入力ミス検算用）。全ルートの合計は閲覧・編集とも画面の一番上（_renderYaAll）
   if(state.mode==='edit'){
     // 今日の売上（エスマルシェの販売数×単価）を最上段に。
     html += _uriageHtml();
     html += _memoEditHtml();
-    html += '<div class="all-total"><div class="all-total-ttl">📦 全ルート ヤオコー納品数 総合計</div><div class="all-total-grid">';
-    YAOKO_PRICES.forEach(function(p){
-      var v = priceTotalAllRoutes(p);
-      html += '<div class="all-total-cell"><div class="at-p">'+priceHeadHtml(p)+'</div><div class="at-v" id="at_'+esc(p)+'">'+v+'</div></div>';
-    });
-    html += '</div>';
-    html += _extraTotalRowsHtml(extraTotalsAllRoutes(), 'axt_');
-    html += '</div>';
-    // この経路合計（全ルート合計の直下）。入力中の値をリアルタイム反映し桁間違い等を検算。
+    // この経路合計。全ルートの合計は画面の一番上（_renderYaAll）。入力中の値をリアルタイム反映し桁間違い等を検算。
     var _rlabel = (typeof ROUTES!=='undefined' && ROUTES[state.route] && ROUTES[state.route].label) || 'この経路';
     html += '<div class="route-total"><div class="route-total-ttl">🎯 '+eH(_rlabel)+' ヤオコー納品数 合計</div><div class="route-total-grid">';
     YAOKO_PRICES.forEach(function(p){
