@@ -1099,9 +1099,9 @@ function updateUriage(){}
 // 読むのはこのファイルの中の設定だけ（シート・GAS・Cloud Run は変えない。全経路共通の連絡事項とも別）。
 // 出す日：12時より前は今日の分、12時からは明日の朝の分（前の晩に確かめるため）。?today=YYYY-MM-DD で日を変えて試せる。
 // 前日納品の店（GENRYO_ZENJITSU）は、朝に持っていく日の翌日の売り場の分を出す（納品計画の日＝売り場の日）。
-var GENRYO_BUILD = 'genryo-20261223e';   // 本番反映の確認用マーカー
+var GENRYO_BUILD = 'genryo-20261230f';   // 本番反映の確認用マーカー
 // 1パック分の重さ（g）。null＝まだ決めていない（「重さは確認中」と出し、パック数だけ出す）。決まったらここを直すだけ
-var GENRYO_G = { '398':190, '498':195, '598':280, '980':510, '798':415 };   // 798円は410〜420g（杉さん 2026-12-23 22:25）・498円は190〜200gの真ん中（児玉は店で詰めるので規格より多め。杉さん 2026-12-23 22:56）
+var GENRYO_G = { '398':190, '498':195, '598':280, '980':500, '798':415 };   // 980円は5袋で2.5kg（杉さん 2026-12-30 23:53）・798円は410〜420g（杉さん 2026-12-23 22:25）・498円は190〜200gの真ん中（児玉は店で詰めるので規格より多め。杉さん 2026-12-23 22:56）
 // 呼び方は値段だけ（カタカナの呼び方は書かない。杉さん 2026-12-23 22:38）
 var GENRYO_NAME = { '398':'398円', '498':'498円', '598':'598円', '980':'980円', '798':'798円' };
 // 原料納品の店と商品（杉さん 2026-12-23）。ここに無い店・商品は計画に数があっても出さない
@@ -1127,8 +1127,7 @@ var GENRYO_PLAN = {
     '2026-12-31': { '498':60, '980':5 }
   },
   'ヤオコー坂戸千代田店': {
-    '2026-12-30': { '798':10 },
-    '2026-12-31': { '798':10 }
+    '2026-12-30': { '798':10 }   // 12/31 の10は消した（杉さん 2026-12-30 23:53・23:56）
   },
   'ヤオコー上里店': {
     '2026-12-28': { '980':5 },
@@ -1137,6 +1136,10 @@ var GENRYO_PLAN = {
     '2026-12-31': { '980':5 }
   },
   'ヤオコー本庄中央店': {}   // 納品予定では本庄中央に 980円 は無い
+};
+// 数を決めずに持っていく分（朝に持っていく日×店）。ここにある店はその日、上の計画でなくこちらを出す（杉さん 2026-12-30 23:53：児玉バイパスの498円用はできる限り）
+var GENRYO_TXT = {
+  '2026-12-31': { 'ヤオコー児玉バイパス店': { '498':'できる限り' } }
 };
 function _genryoDay(){
   var d = new Date(nourinToday.getFullYear(), nourinToday.getMonth(), nourinToday.getDate());
@@ -1153,6 +1156,8 @@ function _genryoSaleDay(nm, day){
 }
 // 朝に持っていく日（day）のその店の原料納品。無ければ null
 function _genryoOf(nm, day){
+  var tx = GENRYO_TXT[day] && GENRYO_TXT[day][nm];
+  if(tx) return { items:Object.keys(tx).map(function(p){ return { p:p, n:0, g:null, txt:tx[p] }; }), g:0, tbd:0, sale:day, zen:false, txt:true };
   var sale = _genryoSaleDay(nm, day);
   var rule = GENRYO_RULE[nm], plan = GENRYO_PLAN[nm] && GENRYO_PLAN[nm][sale];
   if(!rule || !plan) return null;
@@ -1234,10 +1239,11 @@ function _genryoHtml(ids){
     if(!r) return;
     var kg = r.items.some(function(it){ return it.g !== null; })
            ? '<span class="gr-kg">合計 '+_genryoKg(r.g)+'kg</span>'+(r.tbd ? '<span class="gr-kg tbd">＋重さ確認中の'+r.tbd+'パック</span>' : '')
-           : '<span class="gr-kg tbd">重さは確認中</span>';
+           : r.txt ? '' : '<span class="gr-kg tbd">重さは確認中</span>';
     h += '<div class="gr-st"><div class="gr-sum"><span class="gr-nm">'+eH(nm.replace('ヤオコー','').replace(/店$/,''))+'</span>'+kg+'</div>';
     if(r.zen) h += '<div class="gr-zen">'+eH(_mdw(r.sale))+' 売り場の分（前日納品）</div>';
     r.items.forEach(function(it){
+      if(it.txt){ h += '<div class="gr-it">・'+eH(GENRYO_NAME[it.p] || (it.p+'円'))+'用 <b>'+eH(it.txt)+'</b></div>'; return; }
       h += '<div class="gr-it">・'+eH(GENRYO_NAME[it.p] || (it.p+'円'))+' <b>'+it.n+'パック分</b>　'
          + (it.g !== null ? '<b>'+_genryoKg(it.g)+'kg</b>' : '<span class="tbd">重さは確認中</span>')+'</div>';
     });
